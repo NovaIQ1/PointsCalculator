@@ -1,0 +1,40 @@
+# روابط مختصرة + حماية الملفات الحساسة
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # علامة تخبر الموقع أن الروابط المختصرة مدعومة
+    RewriteRule ^ - [E=REWRITE_OK:1]
+
+    # حجب المجلدات والملفات الخاصة
+    RewriteRule ^(app|storage|tools)(/|$) - [F,L]
+    RewriteRule ^(config\.php|database\.sql|README\.md|\.gitignore)$ - [F,L]
+
+    # كل ما ليس ملفاً أو مجلداً موجوداً يذهب إلى index.php
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    <FilesMatch "^(config\.php|database\.sql|README\.md)$">
+        <IfModule mod_authz_core.c>
+            Require all denied
+        </IfModule>
+        <IfModule !mod_authz_core.c>
+            Order allow,deny
+            Deny from all
+        </IfModule>
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType font/ttf "access plus 1 year"
+</IfModule>
