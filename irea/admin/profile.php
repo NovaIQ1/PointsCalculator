@@ -9,6 +9,7 @@ if (is_post()) {
     $current = (string) ($_POST['current'] ?? '');
     $new = (string) ($_POST['new'] ?? '');
     $name = trim((string) ($_POST['name'] ?? ''));
+    $bio = mb_substr(trim((string) ($_POST['bio'] ?? '')), 0, 600);
     if (!password_verify($current, $me['password_hash'])) {
         $errors[] = 'كلمة المرور الحالية غير صحيحة.';
     }
@@ -22,7 +23,7 @@ if (is_post()) {
         $errors[] = 'الاسم مطلوب.';
     }
     if (!$errors) {
-        q('UPDATE users SET name = ? WHERE id = ?', [$name, $me['id']]);
+        q('UPDATE users SET name = ?, bio = ? WHERE id = ?', [$name, $bio ?: null, $me['id']]);
         if ($new !== '') {
             q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $me['id']]);
             session_regenerate_id(true);
@@ -39,6 +40,7 @@ admin_header('حسابي', 'profile');
   <?= csrf_field() ?>
   <label>الاسم<input name="name" required value="<?= e($me['name']) ?>"></label>
   <label>اسم المستخدم<input value="<?= e($me['username']) ?>" disabled dir="ltr"></label>
+  <label>نبذة عنك (تظهر أسفل مقالاتك وفي صفحتك)<textarea name="bio" rows="3" maxlength="600"><?= e($me['bio'] ?? '') ?></textarea></label>
   <hr>
   <label>كلمة المرور الجديدة (اختياري)<input type="password" name="new" dir="ltr" autocomplete="new-password" minlength="8"></label>
   <label>تأكيد كلمة المرور الجديدة<input type="password" name="confirm" dir="ltr" autocomplete="new-password"></label>

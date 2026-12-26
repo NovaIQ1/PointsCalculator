@@ -14,7 +14,7 @@ function encode_header(string $s): string
 function send_mail(string $to, string $subject, string $html, array $attachments = []): bool
 {
     $fromEmail = config('mail.from_email', 'no-reply@localhost');
-    $fromName = config('mail.from_name', site_name());
+    $fromName = config('mail.from_name') ?: site_name();
     $boundary = 'b_' . random_token(12);
 
     $headers = [
@@ -22,7 +22,7 @@ function send_mail(string $to, string $subject, string $html, array $attachments
         'Reply-To' => $fromEmail,
         'MIME-Version' => '1.0',
         'Content-Type' => "multipart/mixed; boundary=\"{$boundary}\"",
-        'X-Mailer' => 'IREA',
+        'X-Mailer' => 'PHP',
     ];
 
     $body = "--{$boundary}\r\n"
@@ -52,7 +52,7 @@ function send_mail(string $to, string $subject, string $html, array $attachments
         }
         return @mail($to, encode_header($subject), $body, rtrim($headerStr), '-f' . $fromEmail);
     } catch (Throwable $e) {
-        error_log('IREA mail error: ' . $e->getMessage());
+        error_log('mail error: ' . $e->getMessage());
         return false;
     }
 }

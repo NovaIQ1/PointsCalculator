@@ -37,7 +37,7 @@ function membership_fields(): array
         ['name' => 'membership_type', 'label' => 'نوع العضوية المطلوبة', 'type' => 'select', 'required' => true, 'col' => 'half',
             'options' => ['عضو عامل', 'عضو مشارك', 'عضو طالب']],
         ['name' => 'interests', 'label' => 'مجالات الاهتمام', 'type' => 'checkboxes', 'required' => false, 'col' => 'full',
-            'options' => ['الطاقة الشمسية', 'طاقة الرياح', 'الطاقة الحيوية', 'الطاقة الكهرومائية', 'كفاءة الطاقة', 'الهيدروجين الأخضر', 'السياسات والتشريعات']],
+            'options' => ['الرأي والتحليل', 'الثقافة والفكر', 'الأدب', 'العلوم والتقنية', 'الاقتصاد', 'المجتمع', 'التاريخ']],
 
         ['type' => 'section', 'label' => 'الصورة الشخصية'],
         ['name' => 'photo', 'label' => 'صورة شخصية حديثة (تظهر على بطاقة العضوية)', 'type' => 'photo', 'required' => true, 'col' => 'full'],

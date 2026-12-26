@@ -248,12 +248,12 @@ function fix_orientation($img, string $path, int $type)
 
 function site_name(): string
 {
-    return setting('site_name', 'الجمعية العراقية للطاقة المتجددة');
+    return setting('site_name', 'منصة المقالات');
 }
 
 function article_categories(): array
 {
-    $raw = setting('article_categories', "أخبار\nمقالات\nفعاليات\nدراسات وتقارير");
+    $raw = setting('article_categories', DEFAULT_CATEGORIES);
     return array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $raw))));
 }
 
@@ -261,4 +261,62 @@ function nl2p(?string $text): string
 {
     $parts = array_filter(array_map('trim', preg_split('/\r?\n\s*\r?\n/', (string) $text)));
     return implode('', array_map(fn($p) => '<p>' . nl2br(e($p)) . '</p>', $parts));
+}
+
+const DEFAULT_CATEGORIES = "رأي\nثقافة وفكر\nمجتمع\nعلوم وتقنية\nاقتصاد\nأدب وفنون";
+const AR_WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+function site_tagline(): string
+{
+    return setting('tagline', 'مقالات وآراء ودراسات بأقلام نخبة من الكتّاب');
+}
+
+function ar_today(): string
+{
+    return AR_WEEKDAYS[(int) date('w')] . '، ' . ar_date(date('Y-m-d'));
+}
+
+/** وقت القراءة التقريبي بالدقائق */
+function reading_time(?string $html): int
+{
+    $words = count(preg_split('/\s+/u', trim(strip_tags((string) $html)), -1, PREG_SPLIT_NO_EMPTY));
+    return max(1, (int) round($words / 200));
+}
+
+function article_url(array $a): string
+{
+    return url('article.php?id=' . (int) $a['id']);
+}
+
+function author_url(?int $id): string
+{
+    return url('articles.php?author=' . (int) $id);
+}
+
+/** صورة المقال أو بديل نصي أنيق باسم التصنيف */
+function article_thumb(array $a, string $class = 'thumb', bool $lazy = true): string
+{
+    if (!empty($a['cover_image'])) {
+        return '<div class="' . e($class) . '"><img src="' . e(upload_url('articles/' . $a['cover_image'])) . '" alt=""' . ($lazy ? ' loading="lazy"' : '') . '></div>';
+    }
+    return '<div class="' . e($class) . ' thumb-empty"><span>' . e($a['category'] ?: site_name()) . '</span></div>';
+}
+
+/** سطر الكاتب والتاريخ */
+function byline(array $a, bool $withTime = true): string
+{
+    $parts = [];
+    if (!empty($a['author'])) {
+        $parts[] = '<span class="by">' . e($a['author']) . '</span>';
+    }
+    $parts[] = '<time datetime="' . e(date('c', strtotime($a['published_at'] ?? $a['created_at']))) . '">' . e(ar_date($a['published_at'] ?? $a['created_at'])) . '</time>';
+    if ($withTime && isset($a['body'])) {
+        $parts[] = '<span>' . reading_time($a['body']) . ' د قراءة</span>';
+    }
+    return '<div class="byline">' . implode('<i aria-hidden="true">·</i>', $parts) . '</div>';
+}
+
+function initial(string $name): string
+{
+    return mb_substr(trim($name), 0, 1);
 }

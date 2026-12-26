@@ -1,21 +1,26 @@
 (function () {
-  // قائمة الجوال
-  var toggle = document.querySelector('.nav-toggle');
-  if (toggle) {
-    toggle.addEventListener('click', function () {
-      var open = document.body.classList.toggle('nav-open');
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-    document.querySelectorAll('.main-nav a').forEach(function (a) {
-      a.addEventListener('click', function () { document.body.classList.remove('nav-open'); });
-    });
+  // شريط تقدّم القراءة في صفحة المقال
+  var article = document.querySelector('[data-progress]');
+  var bar = document.querySelector('.read-progress i');
+  if (article && bar) {
+    var onScroll = function () {
+      var r = article.getBoundingClientRect();
+      var total = r.height - window.innerHeight;
+      var p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 0;
+      bar.style.width = (p * 100) + '%';
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
   }
 
-  // ظل الهيدر عند التمرير
-  var header = document.querySelector('.site-header');
-  var onScroll = function () { header && header.classList.toggle('scrolled', window.scrollY > 8); };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
+  // نسخ رابط المقال
+  document.querySelectorAll('.copy-link').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var done = function () { var t = btn.textContent; btn.textContent = 'تم النسخ ✓'; setTimeout(function () { btn.textContent = t; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(btn.dataset.url).then(done);
+      else { prompt('انسخ الرابط:', btn.dataset.url); }
+    });
+  });
 
   // معاينة الصورة الشخصية
   document.querySelectorAll('.photo-drop').forEach(function (label) {

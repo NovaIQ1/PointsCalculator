@@ -30,7 +30,7 @@ if (is_post()) {
 <meta name="robots" content="noindex">
 <title>تسجيل الدخول | <?= e(site_name()) ?></title>
 <link rel="icon" href="<?= asset('img/logo.svg') ?>" type="image/svg+xml">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= asset('css/admin.css') ?>">
 </head>
 <body class="auth-page">

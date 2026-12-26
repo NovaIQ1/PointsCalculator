@@ -2,7 +2,7 @@
 /**
  * معالج التثبيت: ينشئ الجداول وحساب المدير العام. يعمل مرة واحدة فقط.
  */
-define('IREA_INSTALLER', true);
+define('APP_INSTALLER', true);
 require __DIR__ . '/includes/bootstrap.php';
 
 if (is_file(STORAGE . '/installed.lock')) {
@@ -62,7 +62,7 @@ if (is_post() && $dbOk) {
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تثبيت الموقع</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= asset('css/admin.css') ?>">
 </head>
 <body class="auth-page">

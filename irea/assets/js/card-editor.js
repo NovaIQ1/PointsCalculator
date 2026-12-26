@@ -160,7 +160,7 @@
     grid.appendChild(input('الارتفاع', 'number', p.h, set('h')));
     grid.appendChild(input('تدوير الزوايا', 'number', p.radius, set('radius')));
     grid.appendChild(input('إطار (px)', 'number', p.border || 0, set('border')));
-    grid.appendChild(input('لون الإطار', 'color', p.border_color || '#F2A900', set('border_color')));
+    grid.appendChild(input('لون الإطار', 'color', p.border_color || '#A4161A', set('border_color')));
     photoBox.appendChild(grid);
   }
 
@@ -174,7 +174,7 @@
 
   document.getElementById('btn-add').addEventListener('click', function () {
     var key = document.getElementById('add-key').value;
-    cfg.fields.push({ key: key, x: Math.round(W * 0.9), y: Math.round(H * 0.5), size: Math.round(W / 45), color: '#0E3B36', align: 'right', font: 'bold', max_width: Math.round(W * 0.35), prefix: '' });
+    cfg.fields.push({ key: key, x: Math.round(W * 0.9), y: Math.round(H * 0.5), size: Math.round(W / 45), color: '#1C1B1A', align: 'right', font: 'bold', max_width: Math.round(W * 0.35), prefix: '' });
     selected = cfg.fields.length - 1;
     renderAll();
   });

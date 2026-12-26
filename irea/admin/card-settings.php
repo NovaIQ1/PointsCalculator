@@ -61,7 +61,7 @@ if (is_post()) {
             'w' => max(10, (int) $json['photo']['w']), 'h' => max(10, (int) $json['photo']['h']),
             'radius' => max(0, (int) $json['photo']['radius']),
             'border' => max(0, (int) ($json['photo']['border'] ?? 0)),
-            'border_color' => preg_match('/^#[0-9a-f]{6}$/i', $json['photo']['border_color'] ?? '') ? $json['photo']['border_color'] : '#F2A900',
+            'border_color' => preg_match('/^#[0-9a-f]{6}$/i', $json['photo']['border_color'] ?? '') ? $json['photo']['border_color'] : '#A4161A',
         ], 'fields' => []];
         foreach ($json['fields'] as $fl) {
             if (!in_array($fl['key'] ?? '', $keys, true)) {

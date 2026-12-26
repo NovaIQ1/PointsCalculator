@@ -8,13 +8,14 @@ $user = $id ? q('SELECT * FROM users WHERE id = ?', [$id])->fetch() : null;
 if ($id && !$user) {
     redirect('admin/users.php');
 }
-$f = $user ?: ['name' => '', 'username' => '', 'email' => '', 'role' => 'staff', 'permissions' => 'articles', 'is_active' => 1];
+$f = $user ?: ['name' => '', 'bio' => '', 'username' => '', 'email' => '', 'role' => 'staff', 'permissions' => 'articles', 'is_active' => 1];
 $errors = [];
 
 if (is_post()) {
     csrf_check();
     $f['name'] = trim((string) ($_POST['name'] ?? ''));
     $f['username'] = trim((string) ($_POST['username'] ?? ''));
+    $f['bio'] = mb_substr(trim((string) ($_POST['bio'] ?? '')), 0, 600);
     $f['email'] = trim((string) ($_POST['email'] ?? ''));
     $f['role'] = ($_POST['role'] ?? '') === 'admin' ? 'admin' : 'staff';
     $f['permissions'] = implode(',', array_intersect(array_keys(PERMISSIONS), (array) ($_POST['perms'] ?? [])));
@@ -41,15 +42,15 @@ if (is_post()) {
 
     if (!$errors) {
         if ($user) {
-            q('UPDATE users SET name=?, username=?, email=?, role=?, permissions=?, is_active=? WHERE id=?',
-                [$f['name'], $f['username'], $f['email'] ?: null, $f['role'], $f['permissions'], $f['is_active'], $id]);
+            q('UPDATE users SET name=?, username=?, email=?, bio=?, role=?, permissions=?, is_active=? WHERE id=?',
+                [$f['name'], $f['username'], $f['email'] ?: null, $f['bio'] ?: null, $f['role'], $f['permissions'], $f['is_active'], $id]);
             if ($password !== '') {
                 q('UPDATE users SET password_hash=? WHERE id=?', [password_hash($password, PASSWORD_DEFAULT), $id]);
             }
             flash('success', 'تم حفظ التعديلات.');
         } else {
-            q('INSERT INTO users (name, username, email, password_hash, role, permissions, is_active) VALUES (?,?,?,?,?,?,?)',
-                [$f['name'], $f['username'], $f['email'] ?: null, password_hash($password, PASSWORD_DEFAULT), $f['role'], $f['permissions'], $f['is_active']]);
+            q('INSERT INTO users (name, username, email, bio, password_hash, role, permissions, is_active) VALUES (?,?,?,?,?,?,?,?)',
+                [$f['name'], $f['username'], $f['email'] ?: null, $f['bio'] ?: null, password_hash($password, PASSWORD_DEFAULT), $f['role'], $f['permissions'], $f['is_active']]);
             flash('success', 'تم إنشاء المستخدم. أعطه اسم المستخدم وكلمة المرور ليدخل من: ' . full_url('admin/login.php'));
         }
         redirect('admin/users.php');
@@ -70,6 +71,8 @@ admin_header($user ? 'تعديل مستخدم' : 'إضافة مستخدم', 'use
     <label>البريد الإلكتروني (اختياري)<input type="email" name="email" dir="ltr" value="<?= e($f['email']) ?>"></label>
     <label><?= $user ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور' ?><input type="password" name="password" dir="ltr" autocomplete="new-password" <?= $user ? '' : 'required' ?> minlength="8"></label>
   </div>
+
+  <label>نبذة عن الكاتب (اختياري — تظهر أسفل مقالاته)<textarea name="bio" rows="2" maxlength="600"><?= e($f['bio'] ?? '') ?></textarea></label>
 
   <fieldset>
     <legend>الدور</legend>

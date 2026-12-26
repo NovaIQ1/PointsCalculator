@@ -22,7 +22,7 @@ require __DIR__ . '/auth.php';
 require __DIR__ . '/fields.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_name('IREASESS');
+    session_name('SITESESS');
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => base_url() . '/',
@@ -37,7 +37,7 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
-if (!defined('IREA_INSTALLER') && !is_file(STORAGE . '/installed.lock')) {
+if (!defined('APP_INSTALLER') && !is_file(STORAGE . '/installed.lock')) {
     redirect('install.php');
 }
 

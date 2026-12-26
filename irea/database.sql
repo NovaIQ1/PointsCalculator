@@ -1,4 +1,4 @@
--- الجمعية العراقية للطاقة المتجددة — مخطط قاعدة البيانات
+-- مخطط قاعدة البيانات
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS users (
@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
     name          VARCHAR(120) NOT NULL,
     username      VARCHAR(60)  NOT NULL UNIQUE,
     email         VARCHAR(190) NULL,
+    bio           TEXT         NULL,
     password_hash VARCHAR(255) NOT NULL,
     role          ENUM('admin','staff') NOT NULL DEFAULT 'staff',
     permissions   VARCHAR(255) NOT NULL DEFAULT '',
@@ -17,7 +18,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS articles (
     id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     title        VARCHAR(255) NOT NULL,
-    category     VARCHAR(60)  NOT NULL DEFAULT 'أخبار',
+    category     VARCHAR(60)  NOT NULL DEFAULT '',
     excerpt      TEXT         NULL,
     body         MEDIUMTEXT   NOT NULL,
     cover_image  VARCHAR(255) NULL,

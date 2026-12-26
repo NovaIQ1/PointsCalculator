@@ -22,8 +22,8 @@ require __DIR__ . '/includes/layout/header.php';
         <img src="<?= url('media.php?type=card&t=' . $member['token']) ?>" alt="بطاقة العضوية">
       </figure>
       <div class="hero-actions center">
-        <a class="btn btn-sun btn-lg" href="<?= url('media.php?type=card&dl=1&t=' . $member['token']) ?>">تحميل البطاقة</a>
-        <a class="btn btn-forest btn-lg" href="<?= url('index.php') ?>">العودة للرئيسية</a>
+        <a class="btn btn-accent btn-lg" href="<?= url('media.php?type=card&dl=1&t=' . $member['token']) ?>">تحميل البطاقة</a>
+        <a class="btn btn-outline btn-lg" href="<?= url('index.php') ?>">العودة للرئيسية</a>
       </div>
       <p class="muted small">احتفظ برابط هذه الصفحة إذا أردت تحميل البطاقة لاحقاً.</p>
     <?php else: ?>

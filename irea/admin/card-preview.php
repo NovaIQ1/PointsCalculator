@@ -30,7 +30,8 @@ if (is_post()) {
 
 $sample = [
     'full_name' => 'محمد عبد الله حسن الساعدي',
-    'membership_no' => config('membership_prefix', 'IREA') . '-' . date('Y') . '-0042',
+    'site_name' => site_name(),
+    'membership_no' => config('membership_prefix', 'MEM') . '-' . date('Y') . '-0042',
     'issue_date' => date('Y/m/d'),
     'expiry_date' => date('Y/m/d', strtotime('+' . (int) config('card_validity_months', 12) . ' months')),
 ];
@@ -38,7 +39,7 @@ foreach (membership_data_fields() as $f) {
     if (!isset($sample[$f['name']])) {
         $sample[$f['name']] = !empty($f['options']) ? $f['options'][0] : match ($f['type']) {
             'email' => 'name@example.com', 'tel' => '07701234567', 'date' => '1990-05-14', 'number' => '7',
-            default => 'هندسة الطاقة المتجددة',
+            default => 'الأدب العربي',
         };
     }
 }

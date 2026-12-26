@@ -61,7 +61,7 @@ if (is_post() && $open) {
                 client_ip(),
             ]);
             $id = (int) $pdo->lastInsertId();
-            $no = sprintf('%s-%s-%04d', config('membership_prefix', 'IREA'), date('Y'), $id);
+            $no = sprintf('%s-%s-%04d', config('membership_prefix', 'MEM'), date('Y'), $id);
             q('UPDATE members SET membership_no = ? WHERE id = ?', [$no, $id]);
             $pdo->commit();
         } catch (Throwable $ex) {
@@ -78,7 +78,7 @@ if (is_post() && $open) {
                 q('UPDATE members SET notified = 1 WHERE id = ?', [$id]);
             }
         } catch (Throwable $ex) {
-            error_log('IREA card/notify error: ' . $ex->getMessage());
+            error_log('card/notify error: ' . $ex->getMessage());
         }
 
         $_SESSION['my_member_token'] = $token;
@@ -90,15 +90,13 @@ $pageTitle = 'طلب العضوية';
 $active = 'membership';
 require __DIR__ . '/includes/layout/header.php';
 ?>
-<section class="page-hero">
-  <div class="container">
-    <span class="kicker kicker-light">انضم إلينا</span>
-    <h1>استمارة طلب العضوية</h1>
-    <p>املأ المعلومات التالية بدقة. بعد الإرسال ستصدر بطاقة عضويتك فوراً ويمكنك تحميلها.</p>
-  </div>
-</section>
+<header class="container page-head">
+  <span class="kicker">انضم إلينا</span>
+  <h1>استمارة طلب العضوية</h1>
+  <p>املأ المعلومات التالية بدقة. بعد الإرسال ستصدر بطاقة عضويتك فوراً ويمكنك تحميلها.</p>
+</header>
 
-<section class="section">
+<section class="section-tight">
   <div class="container form-layout">
     <aside class="form-aside">
       <div class="aside-card">
@@ -130,7 +128,7 @@ require __DIR__ . '/includes/layout/header.php';
               <?= render_field($f, $old, $errors) ?>
             <?php endforeach; ?>
           </div>
-          <button type="submit" class="btn btn-sun btn-lg btn-block">إرسال الطلب وإصدار البطاقة</button>
+          <button type="submit" class="btn btn-accent btn-lg btn-block">إرسال الطلب وإصدار البطاقة</button>
         </form>
       <?php endif; ?>
     </div>

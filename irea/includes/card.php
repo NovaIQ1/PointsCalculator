@@ -15,6 +15,7 @@ const CARD_FONTS = [
 function card_extra_keys(): array
 {
     return [
+        'site_name'     => 'اسم الموقع',
         'membership_no' => 'رقم العضوية',
         'issue_date'    => 'تاريخ الإصدار',
         'expiry_date'   => 'تاريخ الانتهاء',
@@ -35,14 +36,15 @@ function card_available_keys(): array
 
 function card_default_config(): array
 {
-    $label = '#7A8B86';
-    $value = '#0E3B36';
+    $label = '#8A8580';
+    $value = '#1C1B1A';
     return [
         'template' => 'assets/card/default-template.png',
-        'photo'    => ['enabled' => true, 'x' => 64, 'y' => 214, 'w' => 214, 'h' => 268, 'radius' => 18, 'border' => 0, 'border_color' => '#F2A900'],
+        'photo'    => ['enabled' => true, 'x' => 64, 'y' => 214, 'w' => 214, 'h' => 268, 'radius' => 18, 'border' => 0, 'border_color' => '#A4161A'],
         'fields'   => [
+            ['key' => 'site_name',       'x' => 852, 'y' => 84,  'size' => 28, 'color' => '#FFFFFF', 'align' => 'right', 'font' => 'extrabold', 'max_width' => 540],
             ['key' => 'full_name',       'x' => 948, 'y' => 262, 'size' => 34, 'color' => $value, 'align' => 'right', 'font' => 'extrabold', 'max_width' => 600],
-            ['key' => 'membership_no',   'x' => 948, 'y' => 366, 'size' => 24, 'color' => '#B57F00', 'align' => 'right', 'font' => 'bold', 'max_width' => 290],
+            ['key' => 'membership_no',   'x' => 948, 'y' => 366, 'size' => 24, 'color' => '#A4161A', 'align' => 'right', 'font' => 'bold', 'max_width' => 290],
             ['key' => 'membership_type', 'x' => 636, 'y' => 366, 'size' => 24, 'color' => $value, 'align' => 'right', 'font' => 'bold', 'max_width' => 290],
             ['key' => 'specialization',  'x' => 948, 'y' => 456, 'size' => 22, 'color' => $value, 'align' => 'right', 'font' => 'bold', 'max_width' => 290],
             ['key' => 'governorate',     'x' => 636, 'y' => 456, 'size' => 22, 'color' => $value, 'align' => 'right', 'font' => 'bold', 'max_width' => 290],
@@ -74,6 +76,7 @@ function card_values(array $member): array
     }
     $values['full_name'] = $member['full_name'] ?? ($values['full_name'] ?? '');
     $values['membership_no'] = $member['membership_no'] ?? '';
+    $values['site_name'] = site_name();
     $values['issue_date'] = date('Y/m/d', strtotime($created));
     $values['expiry_date'] = date('Y/m/d', strtotime($created . " +{$months} months"));
     return $values;

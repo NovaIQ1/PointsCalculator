@@ -1,141 +1,150 @@
 <?php
 require __DIR__ . '/includes/bootstrap.php';
 
-$featured = q("SELECT a.*, u.name AS author FROM articles a LEFT JOIN users u ON u.id = a.author_id
-               WHERE a.status = 'published' ORDER BY a.is_featured DESC, a.published_at DESC LIMIT 1")->fetch();
-$latest = q("SELECT a.*, u.name AS author FROM articles a LEFT JOIN users u ON u.id = a.author_id
-             WHERE a.status = 'published' AND a.id <> ? ORDER BY a.published_at DESC LIMIT 6", [$featured['id'] ?? 0])->fetchAll();
-$membersCount = (int) q("SELECT COUNT(*) FROM members WHERE status <> 'rejected'")->fetchColumn();
-$articlesCount = (int) q("SELECT COUNT(*) FROM articles WHERE status = 'published'")->fetchColumn();
-$goals = array_filter(array_map('trim', preg_split('/\r?\n/', (string) setting('goals', "نشر ثقافة الطاقة المتجددة وترشيد الاستهلاك في المجتمع العراقي.\nدعم الباحثين والمهندسين والطلبة العاملين في مجال الطاقة النظيفة.\nالمساهمة في صياغة السياسات والتشريعات الداعمة للتحول الطاقوي.\nبناء شراكات مع المؤسسات المحلية والدولية لتنفيذ مشاريع مستدامة."))));
+$base = "SELECT a.*, u.name AS author FROM articles a LEFT JOIN users u ON u.id = a.author_id WHERE a.status = 'published'";
+
+$lead = q("$base ORDER BY a.is_featured DESC, a.published_at DESC LIMIT 1")->fetch();
+$used = [$lead['id'] ?? 0];
+$secondary = q("$base AND a.id NOT IN (" . implode(',', $used) . ") ORDER BY a.published_at DESC LIMIT 2")->fetchAll();
+$used = array_merge($used, array_column($secondary, 'id'));
+$latest = q("$base AND a.id NOT IN (" . implode(',', array_map('intval', $used)) . ") ORDER BY a.published_at DESC LIMIT 8")->fetchAll();
+$mostRead = q("$base ORDER BY a.views DESC, a.published_at DESC LIMIT 5")->fetchAll();
+
+$sections = [];
+foreach (article_categories() as $cat) {
+    $rows = q("$base AND a.category = ? ORDER BY a.published_at DESC LIMIT 4", [$cat])->fetchAll();
+    if (count($rows) >= 2) {
+        $sections[$cat] = $rows;
+    }
+    if (count($sections) >= 3) {
+        break;
+    }
+}
+
+$writers = q("SELECT u.id, u.name, u.bio, COUNT(a.id) AS n FROM users u JOIN articles a ON a.author_id = u.id AND a.status = 'published'
+              GROUP BY u.id, u.name, u.bio ORDER BY n DESC LIMIT 4")->fetchAll();
 
 $pageTitle = '';
 $active = 'home';
 require __DIR__ . '/includes/layout/header.php';
 ?>
-<section class="hero">
-  <div class="hero-sun" aria-hidden="true"></div>
-  <div class="container hero-grid">
-    <div class="hero-copy">
-      <span class="eyebrow"><?= e(setting('hero_eyebrow', 'منظمة علمية مهنية غير ربحية')) ?></span>
-      <h1><?= e(setting('hero_title', 'طاقة نظيفة لعراقٍ أكثر إشراقاً')) ?></h1>
-      <p class="lead"><?= e(setting('hero_text', 'نجمع المهندسين والباحثين والمهتمين بالطاقة المتجددة في العراق لنشر المعرفة، ودعم المشاريع، والمساهمة في بناء مستقبل طاقة مستدام.')) ?></p>
-      <div class="hero-actions">
-        <a class="btn btn-sun btn-lg" href="<?= url('membership.php') ?>">قدّم على العضوية الآن</a>
-        <a class="btn btn-ghost-light btn-lg" href="<?= url('articles.php') ?>">تصفّح المقالات</a>
-      </div>
+<?php if (!$lead): ?>
+  <section class="container section">
+    <div class="empty-state">
+      <h2>لا توجد مقالات منشورة بعد</h2>
+      <p>ابدأ بكتابة أول مقال من لوحة التحكم.</p>
+      <a class="btn btn-accent" href="<?= url('admin/article-edit.php') ?>">اكتب مقالاً</a>
     </div>
-    <?php if (setting('show_stats', '1') === '1'): ?>
-    <div class="hero-panel" aria-label="أرقام الجمعية">
-      <div class="meter">
-        <span class="meter-label">الأعضاء المسجّلون</span>
-        <strong class="meter-value" data-count="<?= $membersCount ?>"><?= number_format($membersCount) ?></strong>
-        <span class="meter-bar"><i style="--w: <?= min(100, 18 + $membersCount) ?>%"></i></span>
-      </div>
-      <div class="meter-row">
-        <div class="meter small">
-          <span class="meter-label">مقالات منشورة</span>
-          <strong class="meter-value"><?= number_format($articlesCount) ?></strong>
-        </div>
-        <div class="meter small">
-          <span class="meter-label">محافظة نغطيها</span>
-          <strong class="meter-value">18</strong>
-        </div>
-      </div>
-      <div class="sources">
-        <span>☀️ شمسية</span><span>🌬️ رياح</span><span>💧 مائية</span><span>🌱 حيوية</span>
-      </div>
+  </section>
+<?php else: ?>
+
+<section class="container front">
+  <article class="lead-story">
+    <a href="<?= article_url($lead) ?>" class="lead-media"><?= article_thumb($lead, 'thumb ratio-wide', false) ?></a>
+    <div class="lead-text">
+      <a class="kicker" href="<?= url('articles.php?cat=' . urlencode($lead['category'])) ?>"><?= e($lead['category']) ?></a>
+      <h1 class="headline"><a href="<?= article_url($lead) ?>"><?= e($lead['title']) ?></a></h1>
+      <p class="dek"><?= e($lead['excerpt'] ?: str_excerpt($lead['body'], 220)) ?></p>
+      <?= byline($lead) ?>
     </div>
-    <?php endif; ?>
+  </article>
+
+  <div class="front-secondary">
+    <?php foreach ($secondary as $a): ?>
+      <article class="story-stack">
+        <a href="<?= article_url($a) ?>"><?= article_thumb($a, 'thumb ratio-card') ?></a>
+        <a class="kicker" href="<?= url('articles.php?cat=' . urlencode($a['category'])) ?>"><?= e($a['category']) ?></a>
+        <h2 class="headline-sm"><a href="<?= article_url($a) ?>"><?= e($a['title']) ?></a></h2>
+        <?= byline($a, false) ?>
+      </article>
+    <?php endforeach; ?>
+  </div>
+
+  <aside class="most-read">
+    <h2 class="rule-title"><span>الأكثر قراءة</span></h2>
+    <ol>
+      <?php foreach ($mostRead as $a): ?>
+        <li>
+          <a href="<?= article_url($a) ?>"><?= e($a['title']) ?></a>
+          <span class="meta"><?= e($a['author'] ?? '') ?></span>
+        </li>
+      <?php endforeach; ?>
+    </ol>
+  </aside>
+</section>
+
+<?php if ($latest): ?>
+<section class="container section">
+  <h2 class="rule-title"><span>أحدث المقالات</span><a href="<?= url('articles.php') ?>">المزيد ←</a></h2>
+  <div class="grid-4">
+    <?php foreach ($latest as $a): ?>
+      <article class="story-card">
+        <a href="<?= article_url($a) ?>"><?= article_thumb($a, 'thumb ratio-card') ?></a>
+        <a class="kicker" href="<?= url('articles.php?cat=' . urlencode($a['category'])) ?>"><?= e($a['category']) ?></a>
+        <h3 class="headline-sm"><a href="<?= article_url($a) ?>"><?= e($a['title']) ?></a></h3>
+        <p class="summary"><?= e($a['excerpt'] ?: str_excerpt($a['body'], 110)) ?></p>
+        <?= byline($a, false) ?>
+      </article>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+
+<section class="join-strip">
+  <div class="container join-inner">
+    <div class="join-quote" aria-hidden="true">”</div>
+    <div class="join-copy">
+      <h2>كن جزءاً من مجتمع <?= e(site_name()) ?></h2>
+      <p>سجّل عضويتك خلال دقائق، واحصل فوراً على بطاقة عضوية رقمية باسمك وصورتك.</p>
+    </div>
+    <a class="btn btn-light-solid btn-lg" href="<?= url('membership.php') ?>">احصل على العضوية</a>
   </div>
 </section>
 
-<section class="section">
-  <div class="container">
-    <div class="section-head">
+<?php foreach ($sections as $cat => $rows): $first = array_shift($rows); ?>
+<section class="container section section-cat">
+  <h2 class="rule-title"><span><?= e($cat) ?></span><a href="<?= url('articles.php?cat=' . urlencode($cat)) ?>">كل مقالات القسم ←</a></h2>
+  <div class="cat-layout">
+    <article class="cat-main">
+      <a href="<?= article_url($first) ?>"><?= article_thumb($first, 'thumb ratio-wide') ?></a>
       <div>
-        <span class="kicker">من المدوّنة</span>
-        <h2>أحدث المقالات والأخبار</h2>
+        <h3 class="headline-md"><a href="<?= article_url($first) ?>"><?= e($first['title']) ?></a></h3>
+        <p class="summary"><?= e($first['excerpt'] ?: str_excerpt($first['body'], 180)) ?></p>
+        <?= byline($first) ?>
       </div>
-      <a class="link-arrow" href="<?= url('articles.php') ?>">كل المقالات ←</a>
-    </div>
-
-    <?php if (!$featured): ?>
-      <div class="empty-state">
-        <p>لا توجد مقالات منشورة بعد.</p>
-      </div>
-    <?php else: ?>
-      <div class="articles-layout">
-        <a class="article-featured" href="<?= url('article.php?id=' . $featured['id']) ?>">
-          <div class="thumb">
-            <?php if ($featured['cover_image']): ?><img src="<?= e(upload_url('articles/' . $featured['cover_image'])) ?>" alt=""><?php else: ?><div class="thumb-fallback"></div><?php endif; ?>
+    </article>
+    <div class="cat-list">
+      <?php foreach ($rows as $a): ?>
+        <article class="story-row">
+          <div>
+            <h3 class="headline-xs"><a href="<?= article_url($a) ?>"><?= e($a['title']) ?></a></h3>
+            <?= byline($a, false) ?>
           </div>
-          <div class="body">
-            <span class="tag"><?= e($featured['category']) ?></span>
-            <h3><?= e($featured['title']) ?></h3>
-            <p><?= e($featured['excerpt'] ?: str_excerpt($featured['body'], 220)) ?></p>
-            <span class="meta"><?= e(ar_date($featured['published_at'])) ?><?= $featured['author'] ? ' · ' . e($featured['author']) : '' ?></span>
-          </div>
-        </a>
-        <div class="article-list">
-          <?php foreach (array_slice($latest, 0, 3) as $a): ?>
-            <a class="article-row" href="<?= url('article.php?id=' . $a['id']) ?>">
-              <div class="thumb">
-                <?php if ($a['cover_image']): ?><img src="<?= e(upload_url('articles/' . $a['cover_image'])) ?>" alt="" loading="lazy"><?php else: ?><div class="thumb-fallback"></div><?php endif; ?>
-              </div>
-              <div>
-                <span class="tag"><?= e($a['category']) ?></span>
-                <h4><?= e($a['title']) ?></h4>
-                <span class="meta"><?= e(ar_date($a['published_at'])) ?></span>
-              </div>
-            </a>
-          <?php endforeach; ?>
-        </div>
-      </div>
-      <?php if (count($latest) > 3): ?>
-        <div class="card-grid">
-          <?php foreach (array_slice($latest, 3) as $a): ?>
-            <?php include __DIR__ . '/includes/layout/article-card.php'; ?>
-          <?php endforeach; ?>
-        </div>
-      <?php endif; ?>
-    <?php endif; ?>
-  </div>
-</section>
-
-<section class="section section-paper" id="about">
-  <div class="container about-grid">
-    <div>
-      <span class="kicker">من نحن</span>
-      <h2><?= e(setting('about_title', 'عن الجمعية')) ?></h2>
-      <div class="prose">
-        <?= nl2p(setting('about_text', 'الجمعية العراقية للطاقة المتجددة منظمة علمية مهنية تُعنى بتطوير قطاع الطاقة المتجددة في العراق، من خلال نشر الوعي، وتنظيم الورش والمؤتمرات، ودعم البحث العلمي، وربط المختصين بالجهات الحكومية والخاصة.')) ?>
-      </div>
-    </div>
-    <div>
-      <h3 class="goals-title">أهدافنا</h3>
-      <ol class="goals">
-        <?php foreach ($goals as $g): ?><li><?= e($g) ?></li><?php endforeach; ?>
-      </ol>
+          <a href="<?= article_url($a) ?>"><?= article_thumb($a, 'thumb ratio-square') ?></a>
+        </article>
+      <?php endforeach; ?>
     </div>
   </div>
 </section>
+<?php endforeach; ?>
 
-<section class="section">
+<?php if ($writers): ?>
+<section class="section writers-band">
   <div class="container">
-    <div class="join-band">
-      <div class="join-copy">
-        <span class="kicker kicker-light">العضوية</span>
-        <h2>انضم إلى مجتمع الطاقة المتجددة في العراق</h2>
-        <p>املأ الاستمارة خلال دقائق، وستصدر بطاقة عضويتك الرقمية فوراً باسمك وصورتك.</p>
-      </div>
-      <ol class="steps">
-        <li><b>1</b><span>املأ استمارة العضوية</span></li>
-        <li><b>2</b><span>ارفع صورتك الشخصية</span></li>
-        <li><b>3</b><span>احصل على بطاقتك مباشرة</span></li>
-      </ol>
-      <a class="btn btn-sun btn-lg" href="<?= url('membership.php') ?>">احصل على العضوية</a>
+    <h2 class="rule-title"><span>كتّابنا</span></h2>
+    <div class="writers">
+      <?php foreach ($writers as $w): ?>
+        <a class="writer" href="<?= author_url((int) $w['id']) ?>">
+          <span class="avatar-lg"><?= e(initial($w['name'])) ?></span>
+          <strong><?= e($w['name']) ?></strong>
+          <?php if ($w['bio']): ?><small><?= e(str_excerpt($w['bio'], 70)) ?></small><?php endif; ?>
+          <span class="count"><?= (int) $w['n'] ?> مقال</span>
+        </a>
+      <?php endforeach; ?>
     </div>
   </div>
 </section>
+<?php endif; ?>
+
+<?php endif; ?>
 <?php require __DIR__ . '/includes/layout/footer.php'; ?>
