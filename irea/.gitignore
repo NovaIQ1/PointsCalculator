@@ -1,0 +1,6 @@
+storage/installed.lock
+storage/photos/*
+storage/cards/*
+storage/templates/*
+uploads/articles/*
+!**/.gitkeep

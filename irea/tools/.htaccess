@@ -1,0 +1,7 @@
+# الملفات الخاصة (صور الأعضاء والبطاقات) لا تُعرض مباشرة — فقط عبر media.php
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Deny from all
+</IfModule>
