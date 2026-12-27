@@ -1,164 +1,110 @@
 <?php
-/** الصفحة الرئيسية */
+/** الصفحة الرئيسية: دعوة التسجيل، المقالات المختارة (المثبّتة)، أحدث المقالات، تعريف بالمؤسسة */
 
-$hero = public_posts('p.is_featured = 1', [], 1)[0] ?? public_posts('', [], 1)[0] ?? null;
-$shown = $hero ? [(int) $hero['id']] : [0];
-$notIn = static fn(array $ids): string => 'p.id NOT IN (' . implode(',', array_map('intval', $ids)) . ')';
+$notIn = static fn(array $ids): string => 'p.id NOT IN (' . implode(',', array_map('intval', $ids ?: [0])) . ')';
 
-$picks = public_posts($notIn($shown), [], 3);
-foreach ($picks as $p) {
-    $shown[] = (int) $p['id'];
+// المقالات المختارة الثابتة في الواجهة (يحددها المدير بخيار «تثبيت في الرئيسية»)
+// المقال المثبّت الأول يظهر كبيراً، وتكتمل القائمة بجانبه بأحدث المقالات حتى 4 عناوين
+$pinned = public_posts('p.is_featured = 1', [], 7, 0, 'p.feature_order ASC, p.published_at DESC');
+if (count($pinned) < 5) {
+    $ids = array_map(fn($p) => (int) $p['id'], $pinned);
+    $pinned = array_merge($pinned, public_posts($notIn($ids), [], 5 - count($pinned)));
 }
+$lead = array_shift($pinned);
+$shown = array_map(fn($p) => (int) $p['id'], array_filter([$lead, ...$pinned]));
 $latest = public_posts($notIn($shown), [], 6);
-foreach ($latest as $p) {
-    $shown[] = (int) $p['id'];
-}
-$popular = public_posts('', [], 5, 0, 'p.views DESC, p.published_at DESC');
-$writers = q_all('SELECT u.id, u.name, u.username, u.avatar, u.bio, COUNT(p.id) AS posts_count
-                  FROM users u JOIN posts p ON p.author_id = u.id AND ' . POST_PUBLIC . '
-                  WHERE u.is_active = 1 GROUP BY u.id ORDER BY posts_count DESC, u.name LIMIT 6');
-
-// أقسام مميزة: أكثر قسمين فيهما مقالات لم تظهر بعد
-$spotlights = [];
-foreach (categories() as $c) {
-    if (count($spotlights) >= 2 || $c['posts_count'] < 3) {
-        continue;
-    }
-    $items = public_posts('p.category_id = ?', [$c['id']], 3);
-    if (count($items) >= 3) {
-        $spotlights[] = ['cat' => $c, 'posts' => $items];
-    }
-}
 $totalPosts = count_public_posts();
 
-site_header(['active' => 'home', 'canonical' => url(), 'description' => setting('site_description', site_tagline())]);
+$about = get_page('about');
+preg_match('#<p>(.*?)</p>#su', $about['body'], $m);
+$aboutIntro = trim(html_entity_decode(strip_tags($m[1] ?? ''), ENT_QUOTES, 'UTF-8'));
+
+site_header(['active' => 'home', 'canonical' => url(), 'description' => opt('site_description'),
+    'jsonld' => ['@context' => 'https://schema.org', '@type' => 'NGO', 'name' => site_name(), 'alternateName' => opt('site_name_en') ?: null,
+        'url' => full_url(url()), 'logo' => full_url(base_path() . '/assets/img/logo-256.png'), 'email' => opt('contact_email') ?: null,
+        'telephone' => opt('contact_phone') ?: null, 'address' => opt('contact_address') ?: null, 'foundingDate' => '1992']]);
+
+join_invite('invite-home');
 ?>
 
-<?php if (!$hero): ?>
-<section class="wrap empty-home">
-  <div class="empty-card">
-    <img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="64" height="64">
-    <h1>أهلاً بك في <?= e(site_name()) ?></h1>
-    <p>لا توجد مقالات منشورة بعد. ادخل إلى لوحة التحكم واكتب أول مقال، أو أضف كتّاباً ليكتبوا معك.</p>
-    <div class="error-actions">
-      <a class="btn btn-primary" href="<?= e(admin_url('post-edit')) ?>"><?= icon('pen') ?> اكتب أول مقال</a>
-      <a class="btn btn-ghost" href="<?= e(url('join')) ?>">استمارة العضوية</a>
+<?php if ($lead): ?>
+<section class="wrap home-picks" aria-labelledby="picks-title">
+  <div class="section-head">
+    <h2 class="section-title" id="picks-title"><span class="title-mark" aria-hidden="true"></span>مقالات مختارة</h2>
+    <a class="more-link" href="<?= e(url('articles')) ?>">كل المقالات <?= icon('arrow', 'icon-sm') ?></a>
+  </div>
+  <div class="picks-grid<?= $pinned ? '' : ' is-single' ?>">
+    <article class="pick-lead">
+      <a class="pick-lead-cover" href="<?= e(post_url($lead)) ?>" tabindex="-1" aria-hidden="true"><?= post_cover($lead, 'ratio-wide', false) ?></a>
+      <div class="pick-lead-body">
+        <?= category_pill($lead) ?>
+        <h3><a href="<?= e(post_url($lead)) ?>"><?= e($lead['title']) ?></a></h3>
+        <p><?= e($lead['excerpt'] ?: str_excerpt($lead['body'], 220)) ?></p>
+        <?= post_meta($lead) ?>
+      </div>
+    </article>
+    <?php if ($pinned): ?>
+    <div class="pick-list">
+      <?php foreach ($pinned as $p): ?>
+        <article class="pick">
+          <a class="pick-thumb" href="<?= e(post_url($p)) ?>" tabindex="-1" aria-hidden="true"><?= post_cover($p, 'ratio-wide') ?></a>
+          <div>
+            <?= category_pill($p) ?>
+            <h3><a href="<?= e(post_url($p)) ?>"><?= e($p['title']) ?></a></h3>
+            <?= post_meta($p, false) ?>
+          </div>
+        </article>
+      <?php endforeach; ?>
     </div>
+    <?php endif; ?>
   </div>
 </section>
 <?php else: ?>
-
-<section class="wrap hero">
-  <article class="hero-main">
-    <a class="hero-link" href="<?= e(post_url($hero)) ?>" aria-label="<?= e($hero['title']) ?>"></a>
-    <?= post_cover($hero, 'hero-cover', false) ?>
-    <div class="hero-body">
-      <?= category_pill($hero) ?>
-      <h1 class="hero-title"><a href="<?= e(post_url($hero)) ?>"><?= e($hero['title']) ?></a></h1>
-      <p class="hero-dek"><?= e($hero['excerpt'] ?: str_excerpt($hero['body'], 170)) ?></p>
-      <div class="hero-byline">
-        <?= avatar_html($hero['author_name'], $hero['author_avatar'], 'avatar-sm') ?>
-        <?= post_meta($hero) ?>
-      </div>
-    </div>
-  </article>
-
-  <?php if ($picks): ?>
-  <aside class="hero-side" aria-labelledby="picks-title">
-    <h2 class="label-title" id="picks-title">مختارات</h2>
-    <?php foreach ($picks as $p): ?>
-      <article class="pick">
-        <a href="<?= e(post_url($p)) ?>" class="pick-thumb" tabindex="-1" aria-hidden="true"><?= post_cover($p, 'ratio-sq') ?></a>
-        <div>
-          <?= category_pill($p) ?>
-          <h3><a href="<?= e(post_url($p)) ?>"><?= e($p['title']) ?></a></h3>
-          <?= post_meta($p) ?>
-        </div>
-      </article>
-    <?php endforeach; ?>
-  </aside>
-  <?php endif; ?>
-</section>
-
-<?php if (categories()): ?>
-<section class="wrap topics" aria-labelledby="topics-title">
-  <h2 class="label-title" id="topics-title">تصفّح حسب القسم</h2>
-  <div class="topic-cards">
-    <?php foreach (categories() as $c): ?>
-      <a class="topic-card" href="<?= e(category_url($c['slug'])) ?>" style="--c:<?= e($c['color']) ?>">
-        <b><?= e($c['name']) ?></b>
-        <small><?= e(ar_count((int) $c['posts_count'], W_POSTS)) ?></small>
-      </a>
-    <?php endforeach; ?>
+<section class="wrap home-picks">
+  <div class="empty-block">
+    <?= icon('pen', 'icon-xl') ?>
+    <h2>لا توجد مقالات منشورة بعد</h2>
+    <p>ستظهر هنا المقالات المختارة وأخبار المؤسسة فور نشرها من لوحة التحكم.</p>
   </div>
 </section>
 <?php endif; ?>
 
-<div class="wrap home-grid">
-  <section aria-labelledby="latest-title">
-    <div class="section-head">
-      <h2 class="section-title" id="latest-title">أحدث المقالات</h2>
-      <a class="more-link" href="<?= e(url('articles')) ?>">كل المقالات (<?= ar_num($totalPosts) ?>) <?= icon('arrow', 'icon-sm') ?></a>
-    </div>
-    <?php if ($latest): ?>
-      <div class="story-list">
-        <?php foreach ($latest as $p): require __DIR__ . '/_story.php'; endforeach; ?>
+<section class="quick-links" aria-label="خدمات العضوية">
+  <div class="wrap quick-grid">
+    <a class="quick" href="<?= e(url('privileges')) ?>"><span class="quick-icon"><?= icon('star') ?></span><b>امتيازات العضوية</b><small>الحقوق التي يكفلها قانون حقوق الصحفيين لأعضاء المؤسسة</small></a>
+    <a class="quick" href="<?= e(url('conditions')) ?>"><span class="quick-icon"><?= icon('scale') ?></span><b>شروط الانتماء</b><small>شروط الانضمام والمستمسكات المطلوبة</small></a>
+    <a class="quick" href="<?= e(url('join')) ?>"><span class="quick-icon"><?= icon('id') ?></span><b>استمارة الانتماء والتجديد</b><small>قدّم طلب الانتماء أو جدّد هويتك</small></a>
+    <?php if (opt('verify_enabled') === '1'): ?>
+    <a class="quick" href="<?= e(url('verify')) ?>"><span class="quick-icon"><?= icon('shield') ?></span><b>التحقق من هوية عضو</b><small>تأكد من صحة هوية المؤسسة ونفاذها</small></a>
+    <?php endif; ?>
+  </div>
+</section>
+
+<?php if ($latest): ?>
+<section class="wrap home-latest" aria-labelledby="latest-title">
+  <div class="section-head">
+    <h2 class="section-title" id="latest-title"><span class="title-mark" aria-hidden="true"></span>أحدث المقالات</h2>
+    <a class="more-link" href="<?= e(url('articles')) ?>">كل المقالات (<?= ar_num($totalPosts) ?>) <?= icon('arrow', 'icon-sm') ?></a>
+  </div>
+  <div class="card-grid">
+    <?php foreach ($latest as $p): require __DIR__ . '/_card.php'; endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+
+<section class="about-band" aria-labelledby="about-band-title">
+  <div class="wrap about-band-inner">
+    <img src="<?= e(asset('img/logo-256.png')) ?>" alt="" width="180" height="180" loading="lazy">
+    <div>
+      <span class="eyebrow">عن المؤسسة</span>
+      <h2 id="about-band-title"><?= e(site_name()) ?></h2>
+      <?php if ($aboutIntro): ?><p><?= e(str_excerpt($aboutIntro, 420)) ?></p><?php endif; ?>
+      <div class="about-band-actions">
+        <a class="btn btn-light" href="<?= e(url('about')) ?>">المزيد عن المؤسسة <?= icon('arrow', 'icon-sm') ?></a>
+        <a class="btn btn-ghost-light" href="<?= e(url('contact')) ?>">اتصل بنا</a>
       </div>
-    <?php else: ?>
-      <p class="muted">ستظهر هنا المقالات الجديدة.</p>
-    <?php endif; ?>
-  </section>
-
-  <aside class="sidebar">
-    <?php if ($popular): ?>
-    <section class="side-box" aria-labelledby="popular-title">
-      <h2 class="label-title" id="popular-title">الأكثر قراءة</h2>
-      <ol class="ranked">
-        <?php foreach ($popular as $i => $p): ?>
-          <li><span class="rank"><?= $i + 1 ?></span><div><a href="<?= e(post_url($p)) ?>"><?= e($p['title']) ?></a><small><?= e($p['author_name'] ?? '') ?></small></div></li>
-        <?php endforeach; ?>
-      </ol>
-    </section>
-    <?php endif; ?>
-
-    <?php require __DIR__ . '/_join-box.php'; ?>
-
-    <?php if ($writers): ?>
-    <section class="side-box" aria-labelledby="writers-title">
-      <h2 class="label-title" id="writers-title">كتّاب المنصة</h2>
-      <ul class="writer-list">
-        <?php foreach ($writers as $w): ?>
-          <li><a href="<?= e(author_url($w['username'])) ?>"><?= avatar_html($w['name'], $w['avatar'], 'avatar-md') ?><span><b><?= e($w['name']) ?></b><small><?= e(ar_count((int) $w['posts_count'], W_POSTS)) ?></small></span></a></li>
-        <?php endforeach; ?>
-      </ul>
-    </section>
-    <?php endif; ?>
-  </aside>
-</div>
-
-<?php foreach ($spotlights as $s): $c = $s['cat']; ?>
-<section class="spotlight" style="--c:<?= e($c['color']) ?>" aria-labelledby="sp-<?= (int) $c['id'] ?>">
-  <div class="wrap">
-    <div class="section-head">
-      <h2 class="section-title" id="sp-<?= (int) $c['id'] ?>"><span class="cat-dot"></span><?= e($c['name']) ?></h2>
-      <a class="more-link" href="<?= e(category_url($c['slug'])) ?>">المزيد من <?= e($c['name']) ?> <?= icon('arrow', 'icon-sm') ?></a>
-    </div>
-    <?php if ($c['description']): ?><p class="section-dek"><?= e($c['description']) ?></p><?php endif; ?>
-    <div class="card-grid">
-      <?php foreach ($s['posts'] as $p): require __DIR__ . '/_card.php'; endforeach; ?>
     </div>
   </div>
 </section>
-<?php endforeach; ?>
-
-<?php endif; ?>
-
-<section class="wrap"><div class="cta-band">
-  <div>
-    <h2>كن جزءاً من مجتمع <?= e(site_name()) ?></h2>
-    <p>املأ استمارة العضوية خلال دقائق، واحصل فوراً على بطاقة عضوية رقمية تحمل اسمك وصورتك.</p>
-  </div>
-  <a class="btn btn-accent btn-lg" href="<?= e(url('join')) ?>"><?= icon('card') ?> احصل على العضوية</a>
-</div></section>
 
 <?php site_footer();

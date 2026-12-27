@@ -2,7 +2,8 @@
 /** خريطة الموقع لمحركات البحث */
 header('Content-Type: application/xml; charset=utf-8');
 $x = fn($s) => htmlspecialchars((string) $s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
-$urls = [[url(), date('Y-m-d')], [url('articles'), null], [url('about'), null], [url('join'), null]];
+// صفحة سجل الأعضاء مستثناة عمداً (صفحة مخفية)
+$urls = [[url(), date('Y-m-d')], [url('privileges'), null], [url('conditions'), null], [url('join'), null], [url('about'), null], [url('articles'), null], [url('contact'), null]];
 foreach (categories() as $c) {
     $urls[] = [category_url($c['slug']), null];
 }

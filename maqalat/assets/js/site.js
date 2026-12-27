@@ -100,9 +100,90 @@
     });
   });
 
-  /* ---------- استمارة العضوية ---------- */
+  /* ---------- عارض الصور (كتاب الموافقة والوثائق) ---------- */
+  var links = $$('[data-lightbox]');
+  if (links.length && typeof HTMLDialogElement === 'function') {
+    var dlg = document.createElement('dialog');
+    dlg.className = 'lightbox';
+    dlg.innerHTML = '<button class="icon-btn" type="button" aria-label="إغلاق">&#10005;</button><img alt=""><p></p>';
+    document.body.appendChild(dlg);
+    var dImg = $('img', dlg), dCap = $('p', dlg);
+    $('button', dlg).addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    links.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        var img = $('img', a);
+        dImg.src = a.getAttribute('href');
+        dImg.alt = img ? img.alt : '';
+        var cap = a.getAttribute('data-caption') || (a.closest('figure') && $('figcaption', a.closest('figure')) ? $('figcaption', a.closest('figure')).textContent : '');
+        dCap.textContent = cap.trim();
+        dCap.hidden = !cap.trim();
+        dlg.showModal();
+      });
+    });
+  }
+
+  /* ---------- استمارة الانتماء والتجديد ---------- */
   var form = $('[data-wizard]');
   if (!form) return;
+
+  /* الحقول المشروطة (حقول التجديد تظهر عند اختيار «تجديد») */
+  var conds = $$('[data-show-if]', form);
+  function applyConditions() {
+    conds.forEach(function (field) {
+      var name = field.getAttribute('data-show-if');
+      var want = field.getAttribute('data-show-value');
+      var checked = $('[name="' + name + '"]:checked', form);
+      var el = form.elements[name];
+      var val = checked ? checked.value : (el && el.value !== undefined ? el.value : '');
+      var show = val === want;
+      field.hidden = !show;
+      $$('input, select, textarea', field).forEach(function (inp) {
+        inp.disabled = !show;
+        if (field.hasAttribute('data-required') && !(inp.type === 'file' && inp.hasAttribute('data-kept'))) inp.required = show;
+      });
+      if (!show) clearError(field);
+    });
+  }
+  form.addEventListener('change', function (e) {
+    if (conds.some(function (c) { return c.getAttribute('data-show-if') === e.target.name; })) applyConditions();
+  });
+
+  /* تصغير الصور الكبيرة قبل الرفع (صور الجوال) حتى لا يتجاوز الطلب حدود الخادم */
+  function shrinkImage(input, maxSide, done) {
+    var file = input.files[0];
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 900000 || typeof DataTransfer !== 'function' || !window.createImageBitmap) return done();
+    createImageBitmap(file).then(function (bmp) {
+      var scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      c.toBlob(function (blob) {
+        if (blob && blob.size < file.size) {
+          var dt = new DataTransfer();
+          dt.items.add(new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }));
+          input.files = dt.files;
+        }
+        done();
+      }, 'image/jpeg', 0.86);
+    }).catch(function () { done(); });
+  }
+
+  $$('[data-doc-input]', form).forEach(function (input) {
+    input.addEventListener('change', function () {
+      var pick = input.previousElementSibling;
+      var file = input.files[0];
+      var nameEl = $('[data-doc-name]', pick), small = $('.doc-text small', pick);
+      if (!file) return;
+      shrinkImage(input, 2200, function () {
+        var f = input.files[0];
+        pick.classList.add('has-file');
+        nameEl.textContent = '✓ ' + f.name;
+        small.textContent = (f.size / 1048576).toFixed(1) + ' ميغابايت — اضغط للتغيير';
+      });
+    });
+  });
 
   var steps = $$('.step', form);
   var tabs = $$('[data-step-tab]', form);
@@ -123,8 +204,11 @@
     if (focus) {
       form.classList.add('is-moving');
       form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      var first = $('.has-error input, .has-error select, .has-error textarea', steps[i]) || $('input:not([type=hidden]), select, textarea', steps[i]);
-      if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 250);
+      var first = $('.has-error input:not([type=file]), .has-error select, .has-error textarea', steps[i])
+        || $('input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]), select, textarea', steps[i]);
+      var target = first || $('legend', steps[i]);
+      if (target === $('legend', steps[i])) target.setAttribute('tabindex', '-1');
+      if (target) setTimeout(function () { target.focus({ preventScroll: true }); }, 250);
     }
   }
 
@@ -143,7 +227,8 @@
   function validateStep(i) {
     var ok = true;
     $$('.field', steps[i]).forEach(function (field) {
-      var inputs = $$('input, select, textarea', field);
+      if (field.hidden) return;
+      var inputs = $$('input:not([type=hidden]), select, textarea', field).filter(function (x) { return !x.disabled; });
       if (!inputs.length) return;
       var el = inputs[0];
       var label = ($('label, .label', field) || {}).textContent || '';
@@ -154,8 +239,10 @@
       } else if (el.type === 'checkbox') {
         if (el.required && !el.checked) msg = 'يجب الموافقة على التعهد للمتابعة.';
       } else if (el.type === 'file') {
-        if (el.required && !el.files.length) msg = 'يرجى اختيار صورة شخصية.';
-        else if (el.files.length && el.files[0].size > 6000000) msg = 'حجم الصورة كبير جداً (الحد الأقصى 6 ميغابايت).';
+        var isPhoto = el.hasAttribute('data-photo-input');
+        if (el.required && !el.files.length) msg = isPhoto ? 'يرجى اختيار صورة شخصية.' : 'يرجى رفع «' + label + '».';
+        else if (el.files.length && el.files[0].size > (isPhoto ? 6000000 : 10000000)) msg = 'حجم الملف كبير جداً (الحد الأقصى ' + (isPhoto ? 6 : 10) + ' ميغابايت).';
+        else if (el.files.length && !/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(el.files[0].type) && !/\.(jpe?g|png|webp|pdf)$/i.test(el.files[0].name)) msg = 'صيغة الملف غير مدعومة. المسموح: صورة أو PDF.';
       } else if (!el.checkValidity()) {
         if (el.validity.valueMissing) msg = 'حقل «' + label + '» مطلوب.';
         else if (el.type === 'email') msg = 'البريد الإلكتروني غير صحيح.';
@@ -186,7 +273,7 @@
       if (!validateStep(k)) { e.preventDefault(); show(k, true); return; }
     }
     submit.disabled = true;
-    submit.textContent = 'جارٍ إصدار البطاقة…';
+    submit.textContent = 'جارٍ إرسال الطلب ورفع الملفات…';
   });
   form.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT' && current < steps.length - 1) {
@@ -217,10 +304,11 @@
     update();
   });
 
-  var photoInput = $('input[type=file]', form);
+  var photoInput = $('[data-photo-input]', form);
   var livePhoto = $('[data-live-photo]');
   if (photoInput) {
     photoInput.addEventListener('change', function () {
+      shrinkImage(photoInput, 1400, function () {});
       var file = photoInput.files[0];
       var drop = $('.photo-drop', form);
       var prevImg = $('.photo-preview', form);
@@ -233,5 +321,6 @@
     });
   }
 
+  applyConditions();
   show(current, false);
 })();

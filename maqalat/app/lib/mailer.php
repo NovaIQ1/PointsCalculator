@@ -147,32 +147,43 @@ function telegram_send_photo(string $photoPath, string $caption): bool
 function notify_new_member(array $member): bool
 {
     $data = json_decode((string) $member['data'], true) ?: [];
-    $cardPath = STORAGE . '/cards/' . $member['card_file'];
+    $cardPath = STORAGE . '/cards/' . basename((string) $member['card_file']);
+    $renewal = ($data['membership_type'] ?? '') === RENEWAL_TYPE;
+    $title = $renewal ? 'طلب تجديد عضوية' : 'طلب انتماء جديد';
     $rows = '';
-    foreach (membership_data_fields() as $f) {
-        if (in_array($f['type'], ['photo', 'agree'], true)) {
+    foreach (membership_value_fields() as $f) {
+        if (!field_visible($f, $data)) {
             continue;
         }
-        $rows .= '<tr><th style="text-align:right;padding:8px 12px;background:#F4EFF8;border:1px solid #E4DAEE;white-space:nowrap;color:#4B2A6B">' . e($f['label']) . '</th>'
-            . '<td style="padding:8px 12px;border:1px solid #E4DAEE">' . e(field_display($data[$f['name']] ?? '')) . '</td></tr>';
+        $rows .= '<tr><th style="text-align:right;padding:8px 12px;background:#EEF7EF;border:1px solid #D7ECDA;white-space:nowrap;color:#0E3B22">' . e($f['label']) . '</th>'
+            . '<td style="padding:8px 12px;border:1px solid #D7ECDA">' . e(field_display($data[$f['name']] ?? '')) . '</td></tr>';
+    }
+    $docs = [];
+    foreach (membership_file_fields() as $f) {
+        if ($f['type'] === 'file' && !empty($data[$f['name']])) {
+            $docs[] = $f['label'];
+        }
     }
     $link = full_url(admin_url('member', ['id' => $member['id']]));
-    $html = '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1A1523;line-height:1.7">'
-        . '<h2 style="color:#4B2A6B;margin:0 0 6px">طلب عضوية جديد</h2>'
-        . '<p style="margin:0 0 16px;color:#6E6777">' . e(site_name()) . ' — رقم العضوية <b dir="ltr">' . e($member['membership_no']) . '</b></p>'
-        . '<p>وصل طلب عضوية جديد، والبطاقة مرفقة بهذه الرسالة.</p>'
+    $html = '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#15201A;line-height:1.7">'
+        . '<h2 style="color:#0E3B22;margin:0 0 6px">' . $title . '</h2>'
+        . '<p style="margin:0 0 16px;color:#5B6660">' . e(site_name()) . ' — رقم الطلب <b dir="ltr">' . e($member['membership_no']) . '</b></p>'
+        . '<p>وصل ' . $title . ' عبر استمارة الموقع، والهوية المولّدة مرفقة بهذه الرسالة. الطلب بانتظار مراجعتك وقبولك.</p>'
         . '<table style="border-collapse:collapse;font-size:14px">' . $rows . '</table>'
-        . '<p style="margin-top:20px"><a href="' . e($link) . '" style="background:#4B2A6B;color:#fff;padding:11px 20px;border-radius:999px;text-decoration:none;display:inline-block">فتح الطلب في لوحة التحكم</a></p>'
+        . ($docs ? '<p style="margin-top:14px">المستمسكات المرفوعة: ' . e(implode('، ', $docs)) . ' — تجدها في لوحة التحكم.</p>' : '')
+        . '<p style="margin-top:20px"><a href="' . e($link) . '" style="background:#1F7A35;color:#fff;padding:11px 20px;border-radius:999px;text-decoration:none;display:inline-block">فتح الطلب في لوحة التحكم</a></p>'
         . '</div>';
 
     $sent = false;
+    $hasCard = $member['card_file'] && is_file($cardPath);
     $to = (string) setting('notify_email', '');
     if ($to !== '' && filter_var($to, FILTER_VALIDATE_EMAIL)) {
-        $sent = send_mail($to, 'طلب عضوية جديد: ' . $member['full_name'], $html, [
+        $sent = send_mail($to, $title . ': ' . $member['full_name'], $html, $hasCard ? [
             ['path' => $cardPath, 'name' => 'card-' . $member['membership_no'] . '.png', 'type' => 'image/png'],
-        ]);
+        ] : []);
     }
-    $caption = "طلب عضوية جديد\n" . $member['full_name'] . "\n" . $member['membership_no'] . "\n" . ($member['phone'] ?? '') . "\n" . $link;
-    $sent = telegram_send_photo($cardPath, $caption) || $sent;
+    $caption = $title . "\n" . $member['full_name'] . "\n" . $member['membership_no'] . "\n" . ($member['phone'] ?? '')
+        . ($renewal && !empty($data['membership_number']) ? "\nالرقم السابق: " . $data['membership_number'] : '') . "\n" . $link;
+    $sent = ($hasCard ? telegram_send_photo($cardPath, $caption) : false) || $sent;
     return $sent;
 }

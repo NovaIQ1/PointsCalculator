@@ -1,65 +1,70 @@
 <?php
-/** التحقق من صحة بطاقة عضوية برقمها ورمز التحقق المطبوع عليها */
+/** التحقق من صحة هوية عضو برقمها ورمز التحقق المطبوع عليها (أو بمسح رمز QR على الهوية) */
 require_once APP_ROOT . '/app/lib/card.php';
 
-if (setting('verify_enabled', '1') !== '1') {
+if (opt('verify_enabled') !== '1') {
     abort(404);
 }
-$no = strtoupper(trim(mb_substr((string) ($_GET['no'] ?? ''), 0, 40)));
-$code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($_GET['code'] ?? '')));
+$no = strtoupper(trim(latin_digits(mb_substr((string) ($params['vno'] ?? $_GET['no'] ?? ''), 0, 40))));
+$code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($params['vcode'] ?? $_GET['code'] ?? '')));
 $result = null;
 $error = '';
 
 if ($no !== '' || $code !== '') {
     if ($no === '' || strlen($code) !== 8) {
-        $error = 'أدخل رقم العضوية ورمز التحقق المكوّن من 8 خانات كما يظهران على البطاقة.';
-    } elseif (throttle_too_many('verify', 20, 10)) {
+        $error = 'أدخل رقم العضوية ورمز التحقق المكوّن من 8 خانات كما يظهران على الهوية.';
+    } elseif (throttle_too_many('verify', 30, 10)) {
         $error = 'محاولات كثيرة، انتظر بضع دقائق ثم حاول مجدداً.';
     } else {
         throttle_hit('verify');
         $m = q_row('SELECT * FROM members WHERE membership_no = ?', [$no]);
-        if ($m && hash_equals(member_verify_code($m), $code)) {
+        if ($m && $m['token'] && hash_equals(member_verify_code($m), $code)) {
             $data = json_decode((string) $m['data'], true) ?: [];
-            $expired = $m['expires_at'] && strtotime($m['expires_at']) < strtotime('today');
-            $state = match (true) {
-                $m['status'] === 'rejected' => ['غير صالحة', 'bad', 'هذه البطاقة أُلغيت من قبل الإدارة.'],
-                $expired                    => ['منتهية', 'warn', 'انتهت صلاحية هذه البطاقة بتاريخ ' . ar_date($m['expires_at']) . '.'],
-                $m['status'] === 'pending'  => ['قيد المراجعة', 'warn', 'البطاقة صادرة وطلب العضوية قيد المراجعة.'],
-                default                     => ['فعّالة', 'ok', 'بطاقة عضوية صحيحة وسارية المفعول.'],
+            [$label, $cls] = membership_state($m);
+            $msg = match ($cls) {
+                'ok'  => 'هوية صحيحة وعضوية سارية المفعول في ' . site_name() . '.',
+                'bad' => 'هذه الهوية أُلغيت من قبل إدارة المؤسسة.',
+                default => $m['status'] === 'pending' ? 'الطلب مسجّل وقيد المراجعة لدى إدارة المؤسسة.' : 'العضوية منتهية وغير مجددة، والمؤسسة غير مسؤولة عن أي هوية غير مجددة.',
             };
-            $result = ['m' => $m, 'type' => $data['membership_type'] ?? '', 'state' => $state];
+            $photo = '';
+            $photoPath = $m['photo'] ? STORAGE . '/photos/' . basename($m['photo']) : '';
+            if ($cls === 'ok' && $photoPath && is_file($photoPath)) {
+                $photo = 'data:' . (getimagesize($photoPath)['mime'] ?? 'image/jpeg') . ';base64,' . base64_encode((string) file_get_contents($photoPath));
+            }
+            $result = compact('m', 'data', 'label', 'cls', 'msg', 'photo');
         } else {
-            $error = 'لا توجد بطاقة بهذه البيانات. تأكد من الرقم والرمز.';
+            $error = 'لا توجد هوية بهذه البيانات. تأكد من رقم العضوية ورمز التحقق.';
         }
     }
 }
 
-site_header(['title' => 'التحقق من بطاقة عضوية', 'canonical' => url('verify'), 'noindex' => $no !== '']);
+site_header(['title' => 'التحقق من هوية عضو', 'canonical' => url('verify'), 'noindex' => $no !== '']);
+page_hero('التحقق من هوية عضو', 'أدخل رقم العضوية ورمز التحقق المطبوعَين على هوية المؤسسة، أو امسح رمز QR الموجود على الهوية.');
 ?>
-<section class="page-hero">
-  <div class="wrap">
-    <h1>التحقق من بطاقة عضوية</h1>
-    <p>أدخل رقم العضوية ورمز التحقق المطبوعَين على البطاقة للتأكد من صحتها.</p>
-  </div>
-</section>
 <div class="wrap verify">
   <form class="verify-form" method="get" action="<?= e(url('verify')) ?>">
     <?php if (!pretty_urls()): ?><input type="hidden" name="r" value="verify"><?php endif; ?>
-    <div class="field"><label for="v-no">رقم العضوية</label><input id="v-no" name="no" value="<?= e($no) ?>" dir="ltr" placeholder="MD-2026-0001" required></div>
+    <div class="field"><label for="v-no">رقم العضوية</label><input id="v-no" name="no" value="<?= e($no) ?>" dir="ltr" placeholder="مثال: 125" required></div>
     <div class="field"><label for="v-code">رمز التحقق</label><input id="v-code" name="code" value="<?= e($code) ?>" dir="ltr" maxlength="8" placeholder="XXXXXXXX" required></div>
     <button class="btn btn-primary" type="submit"><?= icon('shield') ?> تحقّق</button>
   </form>
-  <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
-  <?php if ($result): $m = $result['m']; [$label, $cls, $msg] = $result['state']; ?>
-    <div class="verify-result is-<?= $cls ?>">
-      <span class="verify-badge"><?= icon($cls === 'ok' ? 'check' : 'shield') ?> <?= e($label) ?></span>
-      <p><?= e($msg) ?></p>
+  <?php if ($error): ?><div class="alert alert-error" role="alert"><?= e($error) ?></div><?php endif; ?>
+  <?php if ($result): $m = $result['m']; ?>
+    <div class="verify-result is-<?= $result['cls'] ?>" role="status">
+      <div class="verify-top">
+        <?php if ($result['photo']): ?><img class="verify-photo" src="<?= e($result['photo']) ?>" alt="صورة العضو"><?php endif; ?>
+        <div>
+          <span class="verify-badge"><?= icon($result['cls'] === 'ok' ? 'check' : 'shield') ?> <?= e($result['label']) ?></span>
+          <p><?= e($result['msg']) ?></p>
+        </div>
+      </div>
       <dl>
         <div><dt>الاسم</dt><dd><?= e($m['full_name']) ?></dd></div>
         <div><dt>رقم العضوية</dt><dd dir="ltr"><?= e($m['membership_no']) ?></dd></div>
-        <?php if ($result['type']): ?><div><dt>نوع العضوية</dt><dd><?= e($result['type']) ?></dd></div><?php endif; ?>
-        <div><dt>تاريخ الإصدار</dt><dd><?= e(ar_date($m['issued_at'])) ?></dd></div>
-        <div><dt>صالحة حتى</dt><dd><?= e(ar_date($m['expires_at'])) ?></dd></div>
+        <?php if ($m['role_title']): ?><div><dt>الصفة</dt><dd><?= e($m['role_title']) ?></dd></div><?php endif; ?>
+        <?php if (!empty($result['data']['membership_type'])): ?><div><dt>نوع العضوية</dt><dd><?= e($result['data']['membership_type']) ?></dd></div><?php endif; ?>
+        <?php if ($m['issued_at']): ?><div><dt>تاريخ الإصدار</dt><dd><?= e(ar_date($m['issued_at'])) ?></dd></div><?php endif; ?>
+        <?php if ($m['expires_at']): ?><div><dt>صالحة حتى</dt><dd><?= e(ar_date($m['expires_at'])) ?></dd></div><?php endif; ?>
       </dl>
     </div>
   <?php endif; ?>

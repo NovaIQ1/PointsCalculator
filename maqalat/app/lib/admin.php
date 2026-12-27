@@ -10,10 +10,13 @@ function admin_menu(): array
     return [
         ['dashboard', 'الرئيسية', 'grid', null, 0],
         ['posts', 'المقالات', 'pen', 'posts.write', $pendingPosts],
-        ['categories', 'الأقسام', 'list', 'categories', 0],
-        ['members', 'العضويات', 'users', 'members.view', $pendingMembers],
+        ['categories', 'أقسام المقالات', 'list', 'categories', 0],
+        ['members', 'طلبات الانتماء', 'users', 'members.view', $pendingMembers],
+        ['registry', 'سجل الأعضاء', 'id', 'members.manage', 0],
         ['export', 'تصدير Excel', 'download', 'members.export', 0],
-        ['card', 'قالب البطاقة', 'card', 'admin', 0],
+        ['pages', 'صفحات المؤسسة', 'file', 'pages', 0],
+        ['documents', 'الوثائق والشهادات', 'award', 'pages', 0],
+        ['card', 'قالب الهوية', 'card', 'admin', 0],
         ['users', 'المستخدمون', 'shield', 'admin', 0],
         ['settings', 'الإعدادات', 'gear', 'admin', 0],
     ];
@@ -48,7 +51,7 @@ function admin_header(string $title, string $active = '', string $actions = ''):
 <meta name="robots" content="noindex, nofollow">
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <title><?= e($title) ?> — لوحة التحكم — <?= e(site_name()) ?></title>
-<link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
+<link rel="icon" href="<?= e(asset('img/favicon.png')) ?>" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -57,16 +60,16 @@ function admin_header(string $title, string $active = '', string $actions = ''):
 <body class="admin">
 <a class="skip-link" href="#content">تخطَّ إلى المحتوى</a>
 <aside class="sidebar" id="sidebar">
-  <a class="side-brand" href="<?= e(admin_url()) ?>"><img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="34" height="34"><span><b><?= e(site_name()) ?></b><small>لوحة التحكم</small></span></a>
+  <a class="side-brand" href="<?= e(admin_url()) ?>"><img src="<?= e(asset('img/logo-96.png')) ?>" alt="" width="38" height="38"><span><b><?= e(site_name()) ?></b><small>لوحة التحكم</small></span></a>
   <nav class="side-nav" aria-label="قائمة لوحة التحكم">
     <?php foreach (admin_menu() as [$key, $label, $ico, $perm, $badge]): if ($perm && !can($perm)) continue; ?>
-      <a href="<?= e(admin_url($key)) ?>" class="<?= $page === $key || ($key === 'posts' && $page === 'post-edit') || ($key === 'members' && $page === 'member') || ($key === 'users' && $page === 'user-edit') ? 'is-active' : '' ?>">
+      <a href="<?= e(admin_url($key)) ?>" class="<?= $page === $key || ($key === 'posts' && $page === 'post-edit') || ($key === 'members' && $page === 'member') || ($key === 'registry' && $page === 'import') || ($key === 'users' && $page === 'user-edit') ? 'is-active' : '' ?>">
         <?= admin_icon($ico) ?><span><?= e($label) ?></span><?php if ($badge): ?><em class="badge-count"><?= $badge ?></em><?php endif; ?>
       </a>
     <?php endforeach; ?>
   </nav>
   <div class="side-foot">
-    <a class="side-user" href="<?= e(admin_url('profile')) ?>"><?= avatar_html($u['name'], $u['avatar'], 'avatar-sm') ?><span><b><?= e($u['name']) ?></b><small><?= $u['is_admin'] ? 'مدير الموقع' : 'حسابي' ?></small></span></a>
+    <a class="side-user" href="<?= e(admin_url('profile')) ?>"><?= avatar_html($u['name'], $u['avatar'], 'avatar-sm') ?><span><b><?= e($u['name']) ?></b><small><?= $u['is_admin'] ? 'المدير العام' : 'حسابي' ?></small></span></a>
     <div class="side-links">
       <a href="<?= e(url()) ?>" target="_blank"><?= admin_icon('external') ?> عرض الموقع</a>
       <form method="post" action="<?= e(admin_url('logout')) ?>"><?= csrf_field() ?><button type="submit"><?= admin_icon('logout') ?> خروج</button></form>
@@ -116,9 +119,4 @@ function member_badge(string $status): string
     $map = ['pending' => ['قيد المراجعة', 'pending'], 'approved' => ['مقبول', 'published'], 'rejected' => ['مرفوض', 'rejected']];
     [$label, $cls] = $map[$status] ?? [$status, 'draft'];
     return '<span class="badge badge-' . $cls . '">' . e($label) . '</span>';
-}
-
-function member_status_label(string $status): string
-{
-    return ['pending' => 'قيد المراجعة', 'approved' => 'مقبول', 'rejected' => 'مرفوض'][$status] ?? $status;
 }

@@ -9,16 +9,16 @@ if (can('posts.write')) {
     $stats[] = ['مجموع القراءات', (int) q_value('SELECT COALESCE(SUM(views), 0) FROM posts WHERE 1' . $mine), null];
 }
 if (can('members.view')) {
-    $stats[] = ['طلبات عضوية جديدة', (int) q_value("SELECT COUNT(*) FROM members WHERE status = 'pending'"), admin_url('members', ['status' => 'pending'])];
-    $stats[] = ['أعضاء مقبولون', (int) q_value("SELECT COUNT(*) FROM members WHERE status = 'approved'"), admin_url('members', ['status' => 'approved'])];
+    $stats[] = ['طلبات انتماء جديدة', (int) q_value("SELECT COUNT(*) FROM members WHERE status = 'pending'"), admin_url('members', ['status' => 'pending'])];
+    $stats[] = ['أعضاء في السجل', (int) q_value("SELECT COUNT(*) FROM members WHERE source <> 'form' OR status = 'approved'"), admin_url('registry')];
 }
 
 $todo = [];
 if (can('posts.all') && ($n = (int) q_value("SELECT COUNT(*) FROM posts WHERE status = 'pending'"))) {
-    $todo[] = [$n . ' مقال بانتظار مراجعتك', admin_url('posts', ['status' => 'pending']), 'pen'];
+    $todo[] = [$n . ' مقال بانتظار موافقتك قبل النشر', admin_url('posts', ['status' => 'pending']), 'pen'];
 }
 if (can('members.view') && ($n = (int) q_value("SELECT COUNT(*) FROM members WHERE status = 'pending'"))) {
-    $todo[] = [$n . ' طلب عضوية بانتظار القبول', admin_url('members', ['status' => 'pending']), 'users'];
+    $todo[] = [$n . ' طلب انتماء/تجديد بانتظار القبول', admin_url('members', ['status' => 'pending']), 'users'];
 }
 if (is_admin() && !setting('notify_email')) {
     $todo[] = ['أضف بريدك في الإعدادات ليصلك إشعار بكل عضو جديد', admin_url('settings'), 'mail'];
@@ -30,7 +30,7 @@ if (is_admin() && !q_value('SELECT COUNT(*) FROM categories')) {
 $recentPosts = can('posts.write')
     ? q_all(post_select() . (can('posts.all') ? '' : ' WHERE p.author_id = ' . (int) $u['id']) . ' ORDER BY p.updated_at DESC LIMIT 6')
     : [];
-$recentMembers = can('members.view') ? q_all('SELECT * FROM members ORDER BY id DESC LIMIT 6') : [];
+$recentMembers = can('members.view') ? q_all("SELECT * FROM members WHERE source = 'form' ORDER BY id DESC LIMIT 6") : [];
 $activity = is_admin() ? q_all('SELECT a.*, u.name AS user_name FROM activity a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 10') : [];
 
 $hour = (int) date('G');
@@ -75,7 +75,7 @@ admin_header('الرئيسية', 'dashboard', can('posts.write') ? '<a class="bt
 
   <?php if (can('members.view')): ?>
   <section class="panel">
-    <header class="panel-head"><h2>آخر طلبات العضوية</h2><a href="<?= e(admin_url('members')) ?>">الكل</a></header>
+    <header class="panel-head"><h2>آخر طلبات الانتماء</h2><a href="<?= e(admin_url('members')) ?>">الكل</a></header>
     <?php if ($recentMembers): ?>
     <ul class="row-list">
       <?php foreach ($recentMembers as $m): ?>

@@ -26,19 +26,27 @@ require __DIR__ . '/app/lib/site.php';
 
 $routes = [
     ''                                   => 'home',
+    'privileges'                         => 'privileges',
+    'conditions'                         => 'conditions',
+    'about'                              => 'about',
+    'contact'                            => 'contact',
     'articles'                           => 'archive',
     'search'                             => 'archive',
     'category/(?<cat>[^/]+)'             => 'archive',
     'author/(?<author>[^/]+)'            => 'archive',
     'article/(?<slug>[^/]+)'             => 'post',
-    'about'                              => 'about',
     'join'                               => 'join',
     'join/done/(?<token>[a-f0-9]{40})'   => 'join-done',
     'card/(?<token>[a-f0-9]{40})'        => 'card',
     'verify'                             => 'verify',
+    'v/(?<vno>[A-Za-z0-9\-]{1,40})/(?<vcode>[A-Za-z0-9]{8})' => 'verify',
     'feed'                               => 'feed',
     'sitemap.xml'                        => 'sitemap',
 ];
+// صفحة سجل الأعضاء المخفية (رابطها يُغيَّر من الإعدادات) — لا تظهر في القوائم ولا لمحركات البحث
+if (opt('registry_enabled') === '1') {
+    $routes[preg_quote(registry_slug(), '#')] = 'registry';
+}
 
 $path = route_path();
 $params = [];
@@ -52,6 +60,12 @@ foreach ($routes as $pattern => $target) {
 }
 
 if ($page === null) {
+    // روابط الموقع السابق للمؤسسة
+    $legacy = ['mb25' => registry_slug(), 'mb4' => registry_slug(), 'mb2026' => registry_slug(), 'elementor-2300' => 'join',
+        'التسجيل' => 'join', 'contact-us' => 'contact', 'about-us' => 'about'];
+    if (isset($legacy[$path]) && ($legacy[$path] !== registry_slug() || opt('registry_enabled') === '1')) {
+        redirect(url($legacy[$path]), 301);
+    }
     abort(404);
 }
 require __DIR__ . '/app/pages/site/' . $page . '.php';

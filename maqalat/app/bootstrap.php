@@ -33,7 +33,7 @@ if (config('debug')) {
     ini_set('display_errors', '0');
 }
 
-foreach (['helpers', 'db', 'auth', 'content', 'fields', 'sanitize'] as $lib) {
+foreach (['helpers', 'db', 'auth', 'content', 'fields', 'sanitize', 'foundation'] as $lib) {
     require_once __DIR__ . "/lib/{$lib}.php";
 }
 
@@ -70,4 +70,8 @@ set_exception_handler(function (Throwable $e) {
 if (!defined('APP_INSTALLING') && !is_file(STORAGE . '/installed.lock')) {
     header('Location: ' . base_path() . '/install.php');
     exit;
+}
+
+if (!defined('APP_INSTALLING')) {
+    schema_upgrade();
 }

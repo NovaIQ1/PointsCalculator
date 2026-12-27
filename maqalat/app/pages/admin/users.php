@@ -11,7 +11,7 @@ admin_header('المستخدمون', 'users', '<a class="btn btn-primary" href="
       <b><?= e($u['name']) ?></b>
       <small dir="ltr">@<?= e($u['username']) ?></small>
       <span class="role-line">
-        <?php if ($u['is_admin']): ?><span class="badge badge-featured">مدير الموقع</span>
+        <?php if ($u['is_admin']): ?><span class="badge badge-featured">المدير العام</span>
         <?php elseif (!$perms): ?><span class="badge badge-draft">بدون صلاحيات</span>
         <?php else: foreach (array_slice($perms, 0, 3) as $p): ?><span class="badge badge-draft"><?= e(PERMISSIONS[$p][0]) ?></span><?php endforeach; endif; ?>
         <?php if (!$u['is_active']): ?><span class="badge badge-rejected">موقوف</span><?php endif; ?>

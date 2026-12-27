@@ -1,7 +1,8 @@
 <?php
-/** صورة بطاقة العضوية (برابط خاص بكل عضو) */
-$m = q_row('SELECT membership_no, card_file FROM members WHERE token = ?', [$params['token']]);
-$file = $m && $m['card_file'] ? STORAGE . '/cards/' . basename($m['card_file']) : '';
+/** صورة هوية العضوية (برابط خاص بكل عضو) — تظهر بعد الموافقة أو إذا سمح المدير بعرضها فوراً */
+require_once APP_ROOT . '/app/lib/card.php';
+$m = q_row('SELECT membership_no, card_file, status FROM members WHERE token = ?', [$params['token']]);
+$file = $m && $m['card_file'] && member_card_public($m) ? STORAGE . '/cards/' . basename($m['card_file']) : '';
 if (!$file || !is_file($file)) {
     abort(404);
 }

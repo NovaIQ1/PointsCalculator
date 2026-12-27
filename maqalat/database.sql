@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS posts (
     author_id       INT UNSIGNED NULL,
     status          ENUM('draft','pending','published') NOT NULL DEFAULT 'draft',
     is_featured     TINYINT(1) NOT NULL DEFAULT 0,
+    feature_order   SMALLINT NOT NULL DEFAULT 0,
     views           INT UNSIGNED NOT NULL DEFAULT 0,
     reading_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 1,
     published_at    DATETIME NULL,
@@ -58,8 +59,12 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE TABLE IF NOT EXISTS members (
     id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
     membership_no VARCHAR(40)  NULL,
+    member_seq    INT UNSIGNED NULL,
     token         CHAR(40)     NOT NULL,
     full_name     VARCHAR(190) NOT NULL,
+    role_title    VARCHAR(120) NOT NULL DEFAULT '',
+    in_registry   TINYINT(1)   NOT NULL DEFAULT 1,
+    source        VARCHAR(10)  NOT NULL DEFAULT 'form',
     phone         VARCHAR(30)  NOT NULL DEFAULT '',
     email         VARCHAR(190) NOT NULL DEFAULT '',
     photo         VARCHAR(255) NOT NULL DEFAULT '',
@@ -79,7 +84,31 @@ CREATE TABLE IF NOT EXISTS members (
     UNIQUE KEY uq_members_token (token),
     KEY idx_members_status (status),
     KEY idx_members_phone (phone),
+    KEY idx_members_seq (member_seq),
+    KEY idx_members_name (full_name),
     CONSTRAINT fk_members_reviewer FOREIGN KEY (reviewed_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pages (
+    slug          VARCHAR(40)  NOT NULL,
+    title         VARCHAR(190) NOT NULL,
+    lead          VARCHAR(500) NOT NULL DEFAULT '',
+    body          MEDIUMTEXT NOT NULL,
+    image         VARCHAR(255) NOT NULL DEFAULT '',
+    image_caption TEXT NULL,
+    updated_by    INT UNSIGNED NULL,
+    updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS documents (
+    id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    title      VARCHAR(190) NOT NULL,
+    caption    VARCHAR(500) NOT NULL DEFAULT '',
+    file       VARCHAR(255) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS settings (

@@ -86,7 +86,7 @@ admin_header($id ? 'تعديل مستخدم' : 'مستخدم جديد', 'users')
   <?php if ($isSelf): ?>
     <p class="muted">لا يمكنك تغيير صلاحياتك أو إيقاف حسابك بنفسك.</p>
   <?php else: ?>
-    <label class="check check-card"><input type="checkbox" name="is_admin" value="1" <?= $user['is_admin'] ? 'checked' : '' ?> data-admin-toggle><span><b>مدير الموقع</b><small>كل الصلاحيات، بما فيها المستخدمون والإعدادات وقالب البطاقة.</small></span></label>
+    <label class="check check-card"><input type="checkbox" name="is_admin" value="1" <?= $user['is_admin'] ? 'checked' : '' ?> data-admin-toggle><span><b>المدير العام</b><small>يتحكم بكل شيء: الموافقة على المقالات وحذفها، المستخدمون وصلاحياتهم، الأعضاء، الإعدادات وقالب الهوية.</small></span></label>
     <div class="perm-box" data-perm-box>
       <div class="presets"><span class="muted">قوالب جاهزة:</span>
         <?php foreach (PERMISSION_PRESETS as $name => $list): ?><button type="button" class="chip" data-preset="<?= e(implode(',', $list)) ?>"><?= e($name) ?></button><?php endforeach; ?>

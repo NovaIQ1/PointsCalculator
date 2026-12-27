@@ -1,36 +1,56 @@
 <?php
-/** صفحة من نحن */
-$stats = [
-    ['مقال منشور', count_public_posts()],
-    ['كاتب', (int) q_value('SELECT COUNT(DISTINCT p.author_id) FROM posts p WHERE ' . POST_PUBLIC)],
-    ['قسم', count(categories())],
-    ['عضو', (int) q_value("SELECT COUNT(*) FROM members WHERE status = 'approved'")],
-];
-$values = array_filter(array_map('trim', explode("\n", (string) setting('about_values', "الكلمة الحرّة المسؤولة\nالدقّة واحترام القارئ\nتنوّع الأصوات والآراء\nالكتابة الرصينة بلغة واضحة"))));
-site_header(['title' => setting('about_title', 'من نحن'), 'active' => 'about', 'canonical' => url('about')]);
-?>
-<section class="page-hero">
-  <div class="wrap">
-    <span class="eyebrow"><?= e(site_name()) ?></span>
-    <h1><?= e(setting('about_title', 'من نحن')) ?></h1>
-    <p><?= e(site_tagline()) ?></p>
+/** عن المؤسسة + معرض الشهادات والموافقات */
+$page = get_page('about');
+$docs = foundation_documents();
+$facts = [];
+foreach (preg_split('/\R/u', opt('about_facts')) as $line) {
+    if (str_contains($line, '|')) {
+        [$k, $v] = array_map('trim', explode('|', $line, 2));
+        if ($k !== '' && $v !== '') {
+            $facts[] = [$k, $v];
+        }
+    }
+}
+site_header(['title' => $page['title'], 'active' => 'about', 'canonical' => url('about'),
+    'description' => str_excerpt($page['body'], 160)]);
+page_hero($page['title'], $page['lead']);
+$current = 'about';
+ob_start();
+if ($facts): ?>
+  <div class="aside-box facts-box">
+    <h2 class="aside-title"><?= icon('award') ?> المؤسسة في سطور</h2>
+    <dl><?php foreach ($facts as [$k, $v]): ?><div><dt><?= e($k) ?></dt><dd><?= e($v) ?></dd></div><?php endforeach; ?></dl>
   </div>
-</section>
-<div class="wrap about">
-  <div class="about-main prose">
-    <?= nl2p((string) setting('about_text', site_name() . " منصة عربية للمقالات، تجمع كتّاباً من اختصاصات مختلفة حول هدف واحد: كتابة جادّة تحترم عقل القارئ.\n\nننشر مقالات الرأي والتحليل والثقافة والفكر، ونفتح الباب لكل قلم يملك فكرة واضحة ولغة سليمة.\n\nيمكنك الانضمام إلى مجتمع المنصة عبر استمارة العضوية والحصول على بطاقة عضوية رقمية.")) ?>
-  </div>
-  <aside class="about-side">
-    <?php if ($values): ?>
-    <section class="side-box">
-      <h2 class="label-title">ما نؤمن به</h2>
-      <ul class="values"><?php foreach ($values as $v): ?><li><?= icon('check') ?><?= e($v) ?></li><?php endforeach; ?></ul>
-    </section>
+<?php endif;
+$asideTop = ob_get_clean(); ?>
+<div class="wrap doc-layout">
+  <article class="doc-main">
+    <div class="doc-prose doc-about"><?= $page['body'] ?></div>
+    <?php if ($page['image']): $src = media_url($page['image']); ?>
+    <figure class="letter"><a class="letter-img" href="<?= e($src) ?>" target="_blank" rel="noopener" data-lightbox><img src="<?= e($src) ?>" alt="" loading="lazy"></a>
+      <?php if (!empty($page['image_caption'])): ?><figcaption><?= nl2br(e($page['image_caption'])) ?></figcaption><?php endif; ?></figure>
     <?php endif; ?>
-    <?php require __DIR__ . '/_join-box.php'; ?>
-  </aside>
+  </article>
+  <?php require __DIR__ . '/_aside.php'; ?>
 </div>
-<section class="wrap stats-row" aria-label="أرقام المنصة">
-  <?php foreach ($stats as [$label, $n]): ?><div><b><?= ar_num($n) ?></b><span><?= e($label) ?></span></div><?php endforeach; ?>
+
+<?php if ($docs): ?>
+<section class="docs-section" id="documents" aria-labelledby="docs-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 class="section-title" id="docs-title"><span class="title-mark" aria-hidden="true"></span>الشهادات والموافقات الرسمية</h2>
+    </div>
+    <div class="docs-grid">
+      <?php foreach ($docs as $d): $src = media_url($d['file']); ?>
+        <figure class="doc-card">
+          <a href="<?= e($src) ?>" target="_blank" rel="noopener" data-lightbox data-caption="<?= e($d['title'] . ($d['caption'] ? ' — ' . $d['caption'] : '')) ?>">
+            <img src="<?= e($src) ?>" alt="<?= e($d['title']) ?>" loading="lazy">
+          </a>
+          <figcaption><b><?= e($d['title']) ?></b><?php if ($d['caption']): ?><small><?= e($d['caption']) ?></small><?php endif; ?></figcaption>
+        </figure>
+      <?php endforeach; ?>
+    </div>
+  </div>
 </section>
-<?php site_footer();
+<?php endif; ?>
+<?php join_invite('invite-page'); site_footer();

@@ -2,9 +2,11 @@ storage/installed.lock
 storage/photos/*
 storage/cards/*
 storage/templates/*
+storage/docs/*
 uploads/*
 !storage/photos/.gitkeep
 !storage/cards/.gitkeep
 !storage/templates/.gitkeep
+!storage/docs/.gitkeep
 !uploads/.gitkeep
 !uploads/.htaccess

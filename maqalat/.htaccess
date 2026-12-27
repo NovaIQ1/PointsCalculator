@@ -9,7 +9,7 @@ DirectoryIndex index.php
 
     # حجب المجلدات والملفات الخاصة
     RewriteRule ^(app|storage|tools)(/|$) - [F,L]
-    RewriteRule ^(config\.php|database\.sql|README\.md|\.gitignore)$ - [F,L]
+    RewriteRule ^(config\.php|database\.sql|README\.md|\.gitignore|\.user\.ini)$ - [F,L]
 
     # كل ما ليس ملفاً أو مجلداً موجوداً يذهب إلى index.php
     RewriteCond %{REQUEST_FILENAME} !-f
@@ -18,7 +18,7 @@ DirectoryIndex index.php
 </IfModule>
 
 <IfModule !mod_rewrite.c>
-    <FilesMatch "^(config\.php|database\.sql|README\.md)$">
+    <FilesMatch "^(config\.php|database\.sql|README\.md|\.user\.ini)$">
         <IfModule mod_authz_core.c>
             Require all denied
         </IfModule>
@@ -27,6 +27,20 @@ DirectoryIndex index.php
             Deny from all
         </IfModule>
     </FilesMatch>
+</IfModule>
+
+# حدود رفع الملفات (للاستضافات التي تشغّل PHP كوحدة Apache؛ وإلا يُقرأ .user.ini)
+<IfModule mod_php.c>
+    php_value upload_max_filesize 12M
+    php_value post_max_size 64M
+    php_value max_file_uploads 20
+    php_value memory_limit 256M
+</IfModule>
+<IfModule mod_php7.c>
+    php_value upload_max_filesize 12M
+    php_value post_max_size 64M
+    php_value max_file_uploads 20
+    php_value memory_limit 256M
 </IfModule>
 
 <IfModule mod_expires.c>

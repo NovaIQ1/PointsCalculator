@@ -24,6 +24,9 @@
   /* ---------- العلامات على المعاينة ---------- */
   var markers = [];
   var photoMarker = null;
+  var qrMarker = null;
+  var qrBox = document.getElementById('qr-box');
+  cfg.qr = cfg.qr || { enabled: false, x: Math.round(W * 0.8), y: Math.round(H * 0.7), size: Math.round(H * 0.2) };
 
   function renderMarkers() {
     markers.forEach(function (m) { m.remove(); });
@@ -41,6 +44,46 @@
       positionMarker(i);
     });
     renderPhotoMarker();
+    renderQrMarker();
+  }
+
+  function renderQrMarker() {
+    if (qrMarker) qrMarker.remove();
+    var q = cfg.qr;
+    qrMarker = el('div', { 'class': 'marker-photo marker-qr' }, '<span>QR</span><b class="resize" title="تغيير الحجم"></b>');
+    stage.appendChild(qrMarker);
+    positionQr();
+    drag(qrMarker, function (dx, dy, st) {
+      q.x = Math.round(st.x + dx); q.y = Math.round(st.y + dy); positionQr(); renderQrInputs();
+    }, function () { return { x: q.x, y: q.y }; });
+    drag(qrMarker.querySelector('.resize'), function (dx, dy, st) {
+      q.size = Math.max(40, Math.round(st.x + Math.max(dx, dy))); positionQr(); renderQrInputs();
+    }, function () { return { x: q.size, y: q.size }; });
+  }
+
+  function positionQr() {
+    var q = cfg.qr, s = scale();
+    qrMarker.style.left = (q.x * s) + 'px';
+    qrMarker.style.top = (q.y * s) + 'px';
+    qrMarker.style.width = qrMarker.style.height = (q.size * s) + 'px';
+    qrMarker.style.display = q.enabled ? '' : 'none';
+  }
+
+  function renderQrInputs() {
+    if (!qrBox) return;
+    var q = cfg.qr;
+    qrBox.innerHTML = '';
+    var en = el('label', { 'class': 'check' });
+    var cb = el('input', { type: 'checkbox' }); cb.checked = !!q.enabled;
+    cb.addEventListener('change', function () { q.enabled = cb.checked; positionQr(); });
+    en.appendChild(cb); en.appendChild(document.createTextNode(' رمز QR للتحقق من الهوية'));
+    qrBox.appendChild(en);
+    var grid = el('div', { 'class': 'field-body open-grid' });
+    var set = function (k) { return function (v) { q[k] = v; positionQr(); }; };
+    grid.appendChild(input('X', 'number', q.x, set('x')));
+    grid.appendChild(input('Y', 'number', q.y, set('y')));
+    grid.appendChild(input('الحجم', 'number', q.size, set('size')));
+    qrBox.appendChild(grid);
   }
 
   function positionMarker(i) {
@@ -160,7 +203,7 @@
     grid.appendChild(input('الارتفاع', 'number', p.h, set('h')));
     grid.appendChild(input('تدوير الزوايا', 'number', p.radius, set('radius')));
     grid.appendChild(input('إطار (px)', 'number', p.border || 0, set('border')));
-    grid.appendChild(input('لون الإطار', 'color', p.border_color || '#E9A23B', set('border_color')));
+    grid.appendChild(input('لون الإطار', 'color', p.border_color || '#1F7A35', set('border_color')));
     photoBox.appendChild(grid);
   }
 
@@ -170,11 +213,11 @@
     markers.forEach(function (m, j) { m.classList.toggle('selected', j === i); });
   }
 
-  function renderAll() { renderMarkers(); renderList(); renderPhotoInputs(); }
+  function renderAll() { renderMarkers(); renderList(); renderPhotoInputs(); renderQrInputs(); }
 
   document.getElementById('btn-add').addEventListener('click', function () {
     var key = document.getElementById('add-key').value;
-    cfg.fields.push({ key: key, x: Math.round(W * 0.9), y: Math.round(H * 0.5), size: Math.round(W / 45), color: '#1A1523', align: 'right', font: 'bold', max_width: Math.round(W * 0.35), prefix: '' });
+    cfg.fields.push({ key: key, x: Math.round(W * 0.9), y: Math.round(H * 0.5), size: Math.round(W / 45), color: '#15201A', align: 'right', font: 'bold', max_width: Math.round(W * 0.35), prefix: '' });
     selected = cfg.fields.length - 1;
     renderAll();
   });
@@ -198,6 +241,6 @@
       .catch(function () { alert('تعذّرت المعاينة'); });
   });
 
-  window.addEventListener('resize', function () { cfg.fields.forEach(function (_, i) { positionMarker(i); }); positionPhoto(); });
+  window.addEventListener('resize', function () { cfg.fields.forEach(function (_, i) { positionMarker(i); }); positionPhoto(); positionQr(); });
   if (stageImg.complete) renderAll(); else stageImg.addEventListener('load', renderAll);
 })();

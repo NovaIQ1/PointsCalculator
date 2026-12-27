@@ -4,6 +4,7 @@
  * مواقع الحقول قابلة للتعديل بالسحب من لوحة التحكم ← قالب البطاقة.
  */
 require_once __DIR__ . '/ArabicShaper.php';
+require_once __DIR__ . '/QrCode.php';
 
 const CARD_FONTS = [
     'medium'    => 'Cairo-Medium.ttf',
@@ -15,9 +16,10 @@ const CARD_FONTS = [
 function card_extra_keys(): array
 {
     return [
-        'site_name'     => 'اسم الموقع',
+        'site_name'     => 'اسم المؤسسة',
         'site_url'      => 'عنوان الموقع',
         'membership_no' => 'رقم العضوية',
+        'role_title'    => 'الصفة',
         'verify_code'   => 'رمز التحقق',
         'issue_date'    => 'تاريخ الإصدار',
         'expiry_date'   => 'تاريخ الانتهاء',
@@ -28,34 +30,45 @@ function card_extra_keys(): array
 function card_available_keys(): array
 {
     $keys = card_extra_keys();
-    foreach (membership_data_fields() as $f) {
-        if (!in_array($f['type'], ['photo', 'agree'], true)) {
-            $keys[$f['name']] = $f['label'];
-        }
+    foreach (membership_value_fields() as $f) {
+        $keys[$f['name']] = $f['label'];
     }
     return $keys;
 }
 
 function card_default_config(): array
 {
-    $ink = '#1A1523';
+    $ink = '#15201A';
+    $green = '#0E3B22';
     return [
         'template' => 'assets/card/default-template.png',
-        'photo'    => ['enabled' => true, 'x' => 70, 'y' => 128, 'w' => 220, 'h' => 276, 'radius' => 22, 'border' => 6, 'border_color' => '#E9A23B'],
+        'photo'    => ['enabled' => true, 'x' => 70, 'y' => 188, 'w' => 210, 'h' => 262, 'radius' => 14, 'border' => 6, 'border_color' => '#1F7A35'],
+        'qr'       => ['enabled' => true, 'x' => 982, 'y' => 546, 'size' => 162],
         'fields'   => [
-            ['key' => 'site_name',       'x' => 1036, 'y' => 104, 'size' => 30, 'color' => '#4B2A6B', 'align' => 'right',  'font' => 'extrabold', 'max_width' => 560],
-            ['key' => 'membership_no',   'x' => 180,  'y' => 506, 'size' => 26, 'color' => '#FFFFFF', 'align' => 'center', 'font' => 'extrabold', 'max_width' => 300],
-            ['key' => 'verify_code',     'x' => 180,  'y' => 628, 'size' => 22, 'color' => '#FFFFFF', 'align' => 'center', 'font' => 'bold',      'max_width' => 300],
-            ['key' => 'full_name',       'x' => 1140, 'y' => 290, 'size' => 36, 'color' => $ink, 'align' => 'right', 'font' => 'extrabold', 'max_width' => 720],
-            ['key' => 'membership_type', 'x' => 1140, 'y' => 398, 'size' => 24, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 340],
-            ['key' => 'specialization',  'x' => 760,  'y' => 398, 'size' => 24, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 340],
-            ['key' => 'governorate',     'x' => 1140, 'y' => 500, 'size' => 24, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 340],
-            ['key' => 'education',       'x' => 760,  'y' => 500, 'size' => 24, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 340],
-            ['key' => 'issue_date',      'x' => 1140, 'y' => 602, 'size' => 23, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 340],
-            ['key' => 'expiry_date',     'x' => 760,  'y' => 602, 'size' => 23, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 340],
-            ['key' => 'site_url',        'x' => 400,  'y' => 716, 'size' => 17, 'color' => '#4B2A6B', 'align' => 'left', 'font' => 'bold', 'max_width' => 330],
+            ['key' => 'full_name',       'x' => 1140, 'y' => 244, 'size' => 33, 'color' => $ink, 'align' => 'right', 'font' => 'extrabold', 'max_width' => 790],
+            ['key' => 'role_title',      'x' => 1140, 'y' => 336, 'size' => 24, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 360],
+            ['key' => 'membership_type', 'x' => 760,  'y' => 336, 'size' => 24, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 400],
+            ['key' => 'education_level', 'x' => 1140, 'y' => 426, 'size' => 24, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 360],
+            ['key' => 'birth_place',     'x' => 760,  'y' => 426, 'size' => 24, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 400],
+            ['key' => 'issue_date',      'x' => 1140, 'y' => 516, 'size' => 23, 'color' => $ink, 'align' => 'right', 'font' => 'bold', 'max_width' => 360],
+            ['key' => 'expiry_date',     'x' => 760,  'y' => 516, 'size' => 23, 'color' => '#C8322E', 'align' => 'right', 'font' => 'bold', 'max_width' => 400],
+            ['key' => 'membership_no',   'x' => 175,  'y' => 539, 'size' => 30, 'color' => $green, 'align' => 'center', 'font' => 'extrabold', 'max_width' => 250],
+            ['key' => 'verify_code',     'x' => 175,  'y' => 632, 'size' => 24, 'color' => $green, 'align' => 'center', 'font' => 'bold', 'max_width' => 250],
+            ['key' => 'site_url',        'x' => 958,  'y' => 682, 'size' => 17, 'color' => '#1F7A35', 'align' => 'right', 'font' => 'bold', 'max_width' => 560],
         ],
     ];
+}
+
+/** رابط التحقق المشفّر في رمز QR على الهوية */
+function member_verify_url(array $member): string
+{
+    return full_url(url('v/' . rawurlencode((string) $member['membership_no']) . '/' . member_verify_code($member)));
+}
+
+/** هل يحق لصاحب الطلب رؤية هويته (بعد الموافقة، أو فوراً إذا سمح المدير) */
+function member_card_public(array $m): bool
+{
+    return $m['status'] === 'approved' || ($m['status'] === 'pending' && opt('show_card_to_applicant') === '1');
 }
 
 function card_config(): array
@@ -78,10 +91,12 @@ function card_values(array $member): array
     $issued = $member['issued_at'] ?? null ?: date('Y-m-d');
     $expires = $member['expires_at'] ?? null ?: date('Y-m-d', strtotime($issued . ' +' . membership_validity_months() . ' months'));
     $values['full_name'] = $member['full_name'] ?? ($values['full_name'] ?? '');
+    $values['role_title'] = ($member['role_title'] ?? '') ?: 'عضو';
     $values['membership_no'] = $member['membership_no'] ?? '';
+    $values['__verify_url'] = !empty($member['membership_no']) && !empty($member['token']) ? member_verify_url($member) : '';
     $values['verify_code'] = member_verify_code($member);
     $values['site_name'] = site_name();
-    $values['site_url'] = preg_replace('#^https?://(www\.)?#', '', base_url());
+    $values['site_url'] = rtrim(preg_replace('#^https?://(www\.)?#', '', base_url()), '/');
     $values['issue_date'] = date('Y/m/d', strtotime($issued));
     $values['expiry_date'] = date('Y/m/d', strtotime($expires));
     return $values;
@@ -220,7 +235,7 @@ function card_render(array $values, ?string $photoPath, ?array $cfg = null)
     if (!empty($p['enabled']) && $photoPath) {
         $border = (int) ($p['border'] ?? 0);
         if ($border > 0) {
-            $frame = card_photo_frame((int) $p['w'] + 2 * $border, (int) $p['h'] + 2 * $border, (int) $p['radius'] + $border, $p['border_color'] ?? '#E9A23B');
+            $frame = card_photo_frame((int) $p['w'] + 2 * $border, (int) $p['h'] + 2 * $border, (int) $p['radius'] + $border, $p['border_color'] ?? '#1F7A35');
             imagecopy($img, $frame, (int) $p['x'] - $border, (int) $p['y'] - $border, 0, 0, imagesx($frame), imagesy($frame));
             imagedestroy($frame);
         }
@@ -229,6 +244,12 @@ function card_render(array $values, ?string $photoPath, ?array $cfg = null)
             imagecopy($img, $photo, (int) $p['x'], (int) $p['y'], 0, 0, (int) $p['w'], (int) $p['h']);
             imagedestroy($photo);
         }
+    }
+
+    $qr = $cfg['qr'] ?? [];
+    $qrText = $values['__verify_url'] ?? '';
+    if (!empty($qr['enabled']) && $qrText !== '' && ($qr['size'] ?? 0) >= 40) {
+        QrCode::draw($img, $qrText, (int) $qr['x'], (int) $qr['y'], (int) $qr['size'], [0x0E, 0x3B, 0x22], [255, 255, 255], 2);
     }
 
     foreach ($cfg['fields'] ?? [] as $f) {
@@ -286,7 +307,11 @@ function card_clean_config($json, string $template): ?array
         'w' => max(10, (int) ($p['w'] ?? 100)), 'h' => max(10, (int) ($p['h'] ?? 100)),
         'radius' => max(0, (int) ($p['radius'] ?? 0)),
         'border' => max(0, min(60, (int) ($p['border'] ?? 0))),
-        'border_color' => $hex($p['border_color'] ?? '', '#E9A23B'),
+        'border_color' => $hex($p['border_color'] ?? '', '#1F7A35'),
+    ], 'qr' => [
+        'enabled' => !empty($json['qr']['enabled']),
+        'x' => (int) ($json['qr']['x'] ?? 0), 'y' => (int) ($json['qr']['y'] ?? 0),
+        'size' => max(40, min(600, (int) ($json['qr']['size'] ?? 140))),
     ], 'fields' => []];
     $keys = array_keys(card_available_keys());
     foreach (array_slice($json['fields'], 0, 40) as $fl) {

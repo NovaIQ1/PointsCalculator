@@ -112,7 +112,7 @@ function avatar_html(?string $name, ?string $avatar, string $class = ''): string
 /** صورة المقال أو بديل ملوّن بلون القسم */
 function post_cover(array $p, string $class = '', bool $lazy = true): string
 {
-    $color = $p['cat_color'] ?: '#4B2A6B';
+    $color = $p['cat_color'] ?: '#1F7A35';
     if (!empty($p['cover'])) {
         return '<div class="cover ' . e($class) . '" style="--c:' . e($color) . '"><img src="' . e(upload_url($p['cover'])) . '" alt=""' . ($lazy ? ' loading="lazy"' : '') . '></div>';
     }
@@ -124,7 +124,7 @@ function category_pill(array $p, bool $link = true): string
     if (empty($p['cat_name'])) {
         return '';
     }
-    $style = ' style="--c:' . e($p['cat_color'] ?: '#4B2A6B') . '"';
+    $style = ' style="--c:' . e($p['cat_color'] ?: '#1F7A35') . '"';
     return $link
         ? '<a class="pill" href="' . e(category_url($p['cat_slug'])) . '"' . $style . '>' . e($p['cat_name']) . '</a>'
         : '<span class="pill"' . $style . '>' . e($p['cat_name']) . '</span>';

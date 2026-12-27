@@ -46,6 +46,9 @@ if (is_post()) {
             foreach (['x', 'y', 'w', 'h', 'radius', 'border'] as $k) {
                 $cfg['photo'][$k] = (int) round(($cfg['photo'][$k] ?? 0) * $ratio);
             }
+            foreach (['x', 'y', 'size'] as $k) {
+                $cfg['qr'][$k] = (int) round(($cfg['qr'][$k] ?? 0) * $ratio);
+            }
         }
         $cfg['template'] = 'storage/templates/' . $name;
         set_setting('card_config', json_encode($cfg, JSON_UNESCAPED_UNICODE));
@@ -58,7 +61,7 @@ if (is_post()) {
     if ($clean) {
         set_setting('card_config', json_encode($clean, JSON_UNESCAPED_UNICODE));
         log_activity('عدّل تصميم البطاقة');
-        flash('success', 'حُفظ تصميم البطاقة. البطاقات الجديدة ستصدر بهذا الشكل، ويمكنك إعادة إنشاء بطاقة أي عضو من صفحته.');
+        flash('success', 'حُفظ تصميم الهوية. الهويات الجديدة ستصدر بهذا الشكل، ويمكنك إعادة إنشاء هوية أي عضو من صفحته.');
     }
     redirect(admin_url('card'));
 }
@@ -67,7 +70,7 @@ $tpl = card_load_image(APP_ROOT . '/' . $cfg['template']) ?? card_load_image(APP
 $tw = $tpl ? imagesx($tpl) : 1200;
 $th = $tpl ? imagesy($tpl) : 760;
 
-admin_header('قالب البطاقة', 'card', '<button type="button" class="btn btn-ghost" id="btn-preview">' . icon('eye') . ' معاينة ببيانات تجريبية</button>');
+admin_header('قالب الهوية', 'card', '<button type="button" class="btn btn-ghost" id="btn-preview">' . icon('eye') . ' معاينة ببيانات تجريبية</button>');
 ?>
 <div class="card-editor">
   <section class="panel">
@@ -84,7 +87,7 @@ admin_header('قالب البطاقة', 'card', '<button type="button" class="bt
   <aside class="card-side">
     <section class="panel side-panel">
       <h2>رفع تصميمك</h2>
-      <p class="muted small">صمّم البطاقة في أي برنامج (مع العناوين الثابتة مثل «الاسم») واترك أماكن البيانات فارغة، ثم ارفعها PNG أو JPG. الحجم الحالي <span dir="ltr"><?= $tw ?>×<?= $th ?></span>.</p>
+      <p class="muted small">صمّم الهوية في أي برنامج (مع العناوين الثابتة مثل «الاسم») واترك أماكن البيانات فارغة، ثم ارفعها PNG أو JPG. الحجم الحالي <span dir="ltr"><?= $tw ?>×<?= $th ?></span>.</p>
       <form method="post" enctype="multipart/form-data" class="form-stack">
         <?= csrf_field() ?>
         <?= file_pick('template', 'image/png,image/jpeg', '', true) ?>
@@ -95,7 +98,7 @@ admin_header('قالب البطاقة', 'card', '<button type="button" class="bt
     <form method="post" id="cfg-form" class="panel side-panel">
       <?= csrf_field() ?>
       <input type="hidden" name="config" id="cfg-json">
-      <h2>البيانات على البطاقة</h2>
+      <h2>البيانات على الهوية</h2>
       <div id="field-list" class="field-list"></div>
       <div class="add-row">
         <select id="add-key" aria-label="الحقل">
@@ -105,6 +108,9 @@ admin_header('قالب البطاقة', 'card', '<button type="button" class="bt
       </div>
       <h2>الصورة الشخصية</h2>
       <div id="photo-box"></div>
+      <h2>رمز التحقق QR</h2>
+      <p class="muted small">يفتح صفحة التحقق من الهوية مباشرة عند مسحه بكاميرا الهاتف.</p>
+      <div id="qr-box"></div>
       <button class="btn btn-primary btn-block" name="action" value="save">حفظ التصميم</button>
     </form>
     <form method="post" data-confirm="إرجاع القالب الافتراضي وحذف تخصيصاتك؟">

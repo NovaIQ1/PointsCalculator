@@ -20,14 +20,14 @@ if (is_post()) {
     $cfg = card_clean_config(json_decode((string) ($_POST['config'] ?? ''), true), $cfg['template']) ?? $cfg;
 }
 
-$sample = ['full_name' => 'زينب علي حسين الموسوي'];
-foreach (membership_data_fields() as $f) {
-    $sample[$f['name']] ??= !empty($f['options']) ? $f['options'][0] : match ($f['type']) {
-        'email' => 'name@example.com', 'tel' => '07701234567', 'date' => '1994-05-14', 'number' => '7', default => 'الأدب العربي',
-    };
+$sample = ['full_name' => 'زينب علي حسين الموسوي', 'education_level' => 'بكالوريوس', 'birth_place' => 'بغداد', 'membership_type' => 'انتماء أول مرة',
+    'current_job' => 'صحفية', 'province' => 'بغداد', 'phone_number' => '07701234567', 'birth_date' => '1994-05-14'];
+foreach (membership_value_fields() as $f) {
+    $sample[$f['name']] ??= !empty($f['options']) ? $f['options'][0] : '';
 }
-$sample['specialization'] = 'الأدب العربي';
-$values = card_values(['full_name' => $sample['full_name'], 'data' => $sample, 'membership_no' => strtoupper((string) setting('membership_prefix', 'MD')) . '-' . date('Y') . '-0042', 'token' => 'a1b2c3d4e5f6']);
+$values = card_values(['full_name' => $sample['full_name'], 'role_title' => 'إعلامية', 'data' => json_encode($sample, JSON_UNESCAPED_UNICODE),
+    'membership_no' => format_membership_no(next_member_seq()), 'token' => str_repeat('a1b2c3d4', 5),
+    'issued_at' => date('Y-m-d'), 'expires_at' => date('Y-m-d', strtotime('+' . membership_validity_months() . ' months'))]);
 
 // صورة شخصية تجريبية
 $ph = imagecreatetruecolor(600, 760);

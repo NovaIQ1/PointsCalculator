@@ -17,7 +17,7 @@ $checks = [
     ['امتداد Zip (لملفات Excel)', class_exists('ZipArchive'), ''],
     ['امتداد DOM (لتنظيف المقالات)', class_exists('DOMDocument'), ''],
 ];
-foreach (['storage', 'storage/photos', 'storage/cards', 'storage/templates', 'uploads'] as $dir) {
+foreach (['storage', 'storage/photos', 'storage/cards', 'storage/docs', 'storage/templates', 'uploads'] as $dir) {
     $path = APP_ROOT . '/' . $dir;
     if (!is_dir($path)) {
         @mkdir($path, 0775, true);
@@ -35,7 +35,7 @@ try {
 $ready = !in_array(false, array_column($checks, 1), true);
 
 $errors = [];
-$in = ['site_name' => 'مِداد', 'name' => '', 'username' => 'admin', 'email' => '', 'categories' => '1', 'samples' => ''];
+$in = ['site_name' => site_defaults()['site_name'], 'name' => '', 'username' => 'admin', 'email' => '', 'categories' => '1', 'samples' => ''];
 
 if (!$locked && $ready && is_post()) {
     csrf_verify();
@@ -45,7 +45,7 @@ if (!$locked && $ready && is_post()) {
     $pass = (string) ($_POST['password'] ?? '');
 
     if ($in['site_name'] === '') {
-        $errors['site_name'] = 'اكتب اسم الموقع.';
+        $errors['site_name'] = 'اكتب اسم المؤسسة.';
     }
     if ($in['name'] === '') {
         $errors['name'] = 'اكتب اسمك.';
@@ -75,18 +75,20 @@ if (!$locked && $ready && is_post()) {
                 $in['name'], strtolower($in['username']), $in['email'], password_hash($pass, PASSWORD_DEFAULT), implode(',', array_keys(PERMISSIONS)),
             ]);
             $adminId = (int) db()->lastInsertId();
+            seed_default_settings();
             set_setting('site_name', $in['site_name']);
             if ($in['email']) {
                 set_setting('notify_email', $in['email']);
             }
+            seed_default_pages();
+            seed_default_documents();
+            set_setting('schema_version', (string) SCHEMA_VERSION);
             if ($in['categories'] || $in['samples']) {
                 $cats = [
-                    ['رأي', 'مقالات رأي ومواقف من قضايا الشأن العام.', '#4B2A6B'],
-                    ['ثقافة وفكر', 'أفكار وكتب ومراجعات وحوارات ثقافية.', '#B4442C'],
-                    ['مجتمع', 'قضايا الناس والحياة اليومية والتحولات الاجتماعية.', '#1F6F78'],
-                    ['علوم وتقنية', 'العلم والتقنية وأثرهما في حياتنا.', '#2E5E9E'],
-                    ['اقتصاد', 'قراءات في الاقتصاد والمال والعمل.', '#C98A1B'],
-                    ['أدب وفنون', 'قصة وشعر ونقد وفنون بصرية.', '#7A3E65'],
+                    ['أخبار ونشاطات', 'أخبار المؤسسة ونشاطاتها وفعالياتها في بغداد والمحافظات.', '#1F7A35'],
+                    ['مقالات رأي', 'مقالات الأعضاء وآراؤهم في قضايا الشأن العام.', '#C8322E'],
+                    ['صحافة وإعلام', 'قضايا المهنة وحقوق الصحفيين والتدريب الإعلامي.', '#0E3B22'],
+                    ['ثقافة', 'أدب وشعر وفنون وأمسيات ثقافية.', '#B8913A'],
                 ];
                 foreach ($cats as $i => [$n, $d, $col]) {
                     q('INSERT INTO categories (name, slug, description, color, sort_order) VALUES (?, ?, ?, ?, ?)', [$n, slugify($n), $d, $col, $i + 1]);
@@ -118,9 +120,9 @@ if (!$locked && $ready && is_post()) {
 <body class="auth install">
 <main class="install-wrap">
   <header class="install-head">
-    <img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="52" height="52">
+    <img src="<?= e(asset('img/logo-256.png')) ?>" alt="" width="84" height="84">
     <h1>تثبيت الموقع</h1>
-    <p class="muted">خطوة واحدة وتبدأ بالنشر.</p>
+    <p class="muted">خطوة واحدة: تُنشأ الجداول وصفحات المؤسسة (الامتيازات والشروط وعن المؤسسة) بنصوصها الكاملة وحساب المدير العام.</p>
   </header>
 
   <?php if ($locked): ?>
@@ -143,14 +145,14 @@ if (!$locked && $ready && is_post()) {
     <form method="post" class="panel form-panel">
       <?= csrf_field() ?>
       <?php if (!empty($errors['_'])): ?><div class="alert alert-error"><?= e($errors['_']) ?></div><?php endif; ?>
-      <h2 class="form-title">الموقع وحساب المدير</h2>
+      <h2 class="form-title">المؤسسة وحساب المدير العام</h2>
       <div class="field-grid">
         <?php
         $fields = [
-            ['site_name', 'اسم الموقع', 'text', ''],
+            ['site_name', 'اسم المؤسسة', 'text', ''],
             ['name', 'اسمك', 'text', ''],
             ['username', 'اسم المستخدم للدخول', 'text', 'ltr'],
-            ['email', 'بريدك (تصله بطاقات الأعضاء الجدد)', 'email', 'ltr'],
+            ['email', 'بريدك (تصله هويات المتقدمين الجدد)', 'email', 'ltr'],
             ['password', 'كلمة المرور (8 أحرف على الأقل)', 'password', 'ltr'],
             ['password2', 'تأكيد كلمة المرور', 'password', 'ltr'],
         ];
@@ -162,7 +164,7 @@ if (!$locked && $ready && is_post()) {
           </div>
         <?php endforeach; ?>
       </div>
-      <label class="check check-card"><input type="checkbox" name="categories" value="1" <?= $in['categories'] ? 'checked' : '' ?>><span><b>إضافة أقسام جاهزة</b><small>رأي، ثقافة وفكر، مجتمع، علوم وتقنية، اقتصاد، أدب وفنون — تقدر تعدّلها لاحقاً.</small></span></label>
+      <label class="check check-card"><input type="checkbox" name="categories" value="1" <?= $in['categories'] ? 'checked' : '' ?>><span><b>إضافة أقسام جاهزة للمقالات</b><small>أخبار ونشاطات، مقالات رأي، صحافة وإعلام، ثقافة — تقدر تعدّلها لاحقاً.</small></span></label>
       <label class="check check-card"><input type="checkbox" name="samples" value="1" <?= $in['samples'] ? 'checked' : '' ?>><span><b>إضافة مقالات تجريبية</b><small>لتشاهد شكل الموقع مباشرة. احذفها قبل الإطلاق.</small></span></label>
       <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">تثبيت الموقع</button></div>
     </form>

@@ -3,9 +3,10 @@
 $u = current_user();
 $id = (int) ($_GET['id'] ?? 0);
 $canPublish = can('posts.publish');
+$canPin = can('posts.all');
 $post = [
     'id' => 0, 'title' => '', 'slug' => '', 'excerpt' => '', 'body' => '', 'cover' => '', 'category_id' => null,
-    'author_id' => $u['id'], 'status' => 'draft', 'is_featured' => 0, 'published_at' => null, 'views' => 0, 'updated_at' => null,
+    'author_id' => $u['id'], 'status' => 'draft', 'is_featured' => 0, 'feature_order' => 0, 'published_at' => null, 'views' => 0, 'updated_at' => null,
 ];
 if ($id) {
     $post = q_row('SELECT * FROM posts WHERE id = ?', [$id]) ?? abort(404, 'المقال غير موجود.');
@@ -80,21 +81,20 @@ if (is_post()) {
     } elseif (!empty($_POST['remove_cover'])) {
         $cover = '';
     }
-    $featured = $canPublish && !empty($_POST['is_featured']) ? 1 : (int) ($canPublish ? 0 : $post['is_featured']);
+    // تثبيت المقال في «المقالات المختارة» بالرئيسية (للمدير والمحررين فقط)
+    $featured = $canPin ? (empty($_POST['is_featured']) ? 0 : 1) : (int) $post['is_featured'];
+    $featureOrder = $canPin ? max(0, min(999, (int) ($_POST['feature_order'] ?? 0))) : (int) $post['feature_order'];
 
     if (!$errors) {
-        $values = [$title, $slug, $excerpt, $body, $cover, $catId, $status, $featured, reading_minutes($body), $status === 'published' ? $publishedAt : null];
+        $values = [$title, $slug, $excerpt, $body, $cover, $catId, $status, $featured, $featureOrder, reading_minutes($body), $status === 'published' ? $publishedAt : null];
         if ($id) {
-            q('UPDATE posts SET title = ?, slug = ?, excerpt = ?, body = ?, cover = ?, category_id = ?, status = ?, is_featured = ?, reading_minutes = ?, published_at = ? WHERE id = ?', [...$values, $id]);
+            q('UPDATE posts SET title = ?, slug = ?, excerpt = ?, body = ?, cover = ?, category_id = ?, status = ?, is_featured = ?, feature_order = ?, reading_minutes = ?, published_at = ? WHERE id = ?', [...$values, $id]);
         } else {
-            q('INSERT INTO posts (title, slug, excerpt, body, cover, category_id, status, is_featured, reading_minutes, published_at, author_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [...$values, $u['id']]);
+            q('INSERT INTO posts (title, slug, excerpt, body, cover, category_id, status, is_featured, feature_order, reading_minutes, published_at, author_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [...$values, $u['id']]);
             $id = (int) db()->lastInsertId();
         }
         if ($cover !== $post['cover']) {
             delete_public_file($post['cover']);
-        }
-        if ($featured) {
-            q('UPDATE posts SET is_featured = 0 WHERE id <> ?', [$id]);
         }
         $link = admin_url('post-edit', ['id' => $id]);
         if ($status === 'published') {
@@ -103,7 +103,7 @@ if (is_post()) {
             flash('success', $future ? 'جُدول المقال وسيظهر في ' . ar_date($publishedAt, true) . '.' : 'نُشر المقال وأصبح ظاهراً للزوار.');
         } elseif ($status === 'pending') {
             log_activity('أرسل مقالاً للمراجعة', $title, $link);
-            flash('success', 'أُرسل المقال للمراجعة، وسيظهر بعد موافقة المحرر.');
+            flash('success', 'أُرسل المقال إلى الإدارة، وسيظهر في الموقع بعد الموافقة عليه.');
         } else {
             if ($post['status'] === 'published') {
                 log_activity('ألغى نشر مقال', $title, $link);
@@ -112,7 +112,7 @@ if (is_post()) {
         }
         redirect($link);
     }
-    $post = array_merge($post, ['title' => $title, 'slug' => $slugInput, 'excerpt' => $excerpt, 'body' => $body, 'category_id' => $catId, 'cover' => $cover, 'is_featured' => $featured]);
+    $post = array_merge($post, ['title' => $title, 'slug' => $slugInput, 'excerpt' => $excerpt, 'body' => $body, 'category_id' => $catId, 'cover' => $cover, 'is_featured' => $featured, 'feature_order' => $featureOrder]);
 }
 
 $isPublished = $post['status'] === 'published';
@@ -125,7 +125,7 @@ admin_header($id ? 'تحرير المقال' : 'مقال جديد', 'post-edit',
 ?>
 <?php if ($errors): ?><div class="alert alert-error">لم يُحفظ المقال: <?= e(implode(' ', $errors)) ?></div><?php endif; ?>
 <?php if ($post['status'] === 'pending' && can('posts.all') && (int) $post['author_id'] !== (int) $u['id']): ?>
-  <div class="alert alert-info">هذا المقال بانتظار مراجعتك. راجعه ثم اضغط «نشر» أو أعده كمسودة.</div>
+  <div class="alert alert-info">هذا المقال بانتظار موافقتك. راجعه ثم اضغط «نشر» للموافقة، أو ارفضه من قائمة المقالات.</div>
 <?php endif; ?>
 
 <form method="post" enctype="multipart/form-data" class="editor-layout" id="post-form" data-editor-form>
@@ -193,7 +193,7 @@ admin_header($id ? 'تحرير المقال' : 'مقال جديد', 'post-edit',
         <?php else: ?>
           <button class="btn btn-primary btn-block" type="submit" name="action" value="submit"><?= $post['status'] === 'pending' ? 'تحديث وإبقاؤه للمراجعة' : 'إرسال للمراجعة' ?></button>
           <button class="btn btn-block" type="submit" name="action" value="draft" formnovalidate>حفظ كمسودة</button>
-          <p class="muted small">سيظهر المقال للزوار بعد موافقة المحرر.</p>
+          <p class="muted small">سيظهر المقال للزوار بعد موافقة الإدارة.</p>
         <?php endif; ?>
       </div>
     </section>
@@ -208,8 +208,10 @@ admin_header($id ? 'تحرير المقال' : 'مقال جديد', 'post-edit',
         </select>
         <?php if (!categories() && can('categories')): ?><small><a href="<?= e(admin_url('categories')) ?>">أضف أقساماً أولاً</a></small><?php endif; ?>
       </div>
-      <?php if ($canPublish): ?>
-        <label class="check"><input type="checkbox" name="is_featured" value="1" <?= $post['is_featured'] ? 'checked' : '' ?>> مقال رئيسي (يظهر في أعلى الصفحة الرئيسية)</label>
+      <?php if ($canPin): ?>
+        <label class="check"><input type="checkbox" name="is_featured" value="1" <?= $post['is_featured'] ? 'checked' : '' ?>> تثبيت في الرئيسية (المقالات المختارة)</label>
+        <label class="inline-label">ترتيب الظهور <input type="number" name="feature_order" min="0" max="999" value="<?= (int) $post['feature_order'] ?>" class="input-xs"></label>
+        <small class="muted">الأصغر يظهر أولاً. المقال المثبّت الأول يظهر كبيراً.</small>
       <?php endif; ?>
     </section>
 

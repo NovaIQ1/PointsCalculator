@@ -469,12 +469,12 @@ function delete_public_file(?string $relative): void
 
 function site_name(): string
 {
-    return (string) setting('site_name', 'مِداد');
+    return (string) setting('site_name', 'مؤسسة الصحفيين والمثقفين الشباب في العراق');
 }
 
 function site_tagline(): string
 {
-    return (string) setting('site_tagline', 'منصة للمقالات والأفكار الجادّة');
+    return (string) setting('site_tagline', 'المركز العام');
 }
 
 /** يسجّل عملية في سجل النشاط */

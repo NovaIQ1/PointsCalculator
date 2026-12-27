@@ -43,7 +43,7 @@ $posts = public_posts($whereSql, $args, $pg['per_page'], $pg['offset'], $sort ==
 if ($cat) {
     $base = fn(array $qq = []) => category_url($cat['slug'], $qq);
     $title = $cat['name'];
-    $active = 'category';
+    $active = 'articles';
 } elseif ($author) {
     $base = fn(array $qq = []) => author_url($author['username'], $qq);
     $title = 'مقالات ' . $author['name'];
@@ -70,7 +70,7 @@ site_header([
   <div class="wrap author-hero-inner">
     <?= avatar_html($author['name'], $author['avatar'], 'avatar-xl') ?>
     <div>
-      <span class="eyebrow">كاتب في <?= e(site_name()) ?></span>
+      <span class="eyebrow">من كتّاب <?= e(site_name()) ?></span>
       <h1><?= e($author['name']) ?></h1>
       <?php if ($author['bio']): ?><p><?= e($author['bio']) ?></p><?php endif; ?>
       <span class="muted"><?= e(ar_count($total, W_POSTS)) ?></span>
@@ -94,6 +94,12 @@ site_header([
 <?php endif; ?>
 
 <div class="wrap archive">
+  <?php $cats = categories(); if ($cats && !$author): ?>
+  <nav class="cat-chips" aria-label="أقسام المقالات">
+    <a href="<?= e(url('articles')) ?>" class="<?= !$cat ? 'is-active' : '' ?>">الكل</a>
+    <?php foreach ($cats as $c): ?><a href="<?= e(category_url($c['slug'])) ?>" style="--c:<?= e($c['color']) ?>" class="<?= $cat && $cat['id'] == $c['id'] ? 'is-active' : '' ?>"><span class="cat-dot"></span><?= e($c['name']) ?></a><?php endforeach; ?>
+  </nav>
+  <?php endif; ?>
   <div class="archive-bar">
     <p class="muted">
       <?php if ($q !== ''): ?>

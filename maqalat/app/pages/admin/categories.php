@@ -1,6 +1,6 @@
 <?php
 /** إدارة الأقسام */
-const CATEGORY_COLORS = ['#4B2A6B', '#B4442C', '#1F6F78', '#C98A1B', '#2E5E9E', '#7A3E65', '#3F7D4E', '#5A5A66'];
+const CATEGORY_COLORS = ['#1F7A35', '#C8322E', '#0E3B22', '#B8913A', '#2E5E9E', '#1F6F78', '#7A3E65', '#5A5A66'];
 
 $editId = (int) ($_GET['edit'] ?? 0);
 $errors = [];

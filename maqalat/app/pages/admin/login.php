@@ -24,7 +24,7 @@ if (is_post()) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>تسجيل الدخول — <?= e(site_name()) ?></title>
-<link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
+<link rel="icon" href="<?= e(asset('img/favicon.png')) ?>" type="image/png">
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
 </head>
@@ -34,8 +34,8 @@ if (is_post()) {
       <div class="auth-quote"><?= icon('quote') ?><p>الكتابة هي أن تُفكّر بصوتٍ مسموع على الورق.</p></div>
     </section>
     <section class="auth-panel">
-      <a class="auth-brand" href="<?= e(url()) ?>"><img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="44" height="44"><b><?= e(site_name()) ?></b></a>
-      <h1>دخول الكتّاب والإدارة</h1>
+      <a class="auth-brand" href="<?= e(url()) ?>"><img src="<?= e(asset('img/logo-256.png')) ?>" alt="" width="84" height="84"><b><?= e(site_name()) ?></b></a>
+      <h1>دخول لوحة التحكم</h1>
       <p class="muted">سجّل الدخول لكتابة المقالات وإدارة الموقع.</p>
       <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
       <?= flashes_html() ?>

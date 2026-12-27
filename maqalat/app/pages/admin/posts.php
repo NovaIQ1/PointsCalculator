@@ -6,6 +6,22 @@ $all = can('posts.all');
 /** هل يستطيع المستخدم حذف هذا المقال؟ */
 $canDelete = fn(array $p) => $all || ((int) $p['author_id'] === (int) $u['id'] && ($p['status'] !== 'published' || can('posts.publish')));
 
+// الموافقة السريعة أو الرفض من القائمة (للمدير العام والمحررين)
+if (is_post() && $all && in_array($_POST['action'] ?? '', ['approve', 'reject'], true)) {
+    csrf_verify();
+    $post = q_row("SELECT * FROM posts WHERE id = ? AND status = 'pending'", [(int) ($_POST['id'] ?? 0)]);
+    if ($post && $_POST['action'] === 'approve') {
+        q("UPDATE posts SET status = 'published', published_at = COALESCE(published_at, NOW()) WHERE id = ?", [$post['id']]);
+        log_activity('وافق على مقال ونشره', $post['title'], admin_url('post-edit', ['id' => $post['id']]));
+        flash('success', 'تمت الموافقة على «' . $post['title'] . '» ونُشر في الموقع.');
+    } elseif ($post) {
+        q("UPDATE posts SET status = 'draft' WHERE id = ?", [$post['id']]);
+        log_activity('رفض مقالاً وأعاده لكاتبه', $post['title'], admin_url('post-edit', ['id' => $post['id']]));
+        flash('success', 'رُفض «' . $post['title'] . '» وأُعيد إلى كاتبه كمسودة.');
+    }
+    redirect(admin_url('posts', ['status' => $_POST['back'] ?? '']));
+}
+
 if (is_post() && ($_POST['action'] ?? '') === 'delete') {
     csrf_verify();
     $post = q_row('SELECT * FROM posts WHERE id = ?', [(int) ($_POST['id'] ?? 0)]);
@@ -29,7 +45,7 @@ $tabs = [
     ''          => ['الكل', ''],
     'published' => ['منشور', "p.status = 'published' AND p.published_at <= NOW()"],
     'scheduled' => ['مجدول', "p.status = 'published' AND p.published_at > NOW()"],
-    'pending'   => ['بانتظار المراجعة', "p.status = 'pending'"],
+    'pending'   => ['بانتظار الموافقة', "p.status = 'pending'"],
     'draft'     => ['مسودات', "p.status = 'draft'"],
 ];
 if (!isset($tabs[$status])) {
@@ -85,13 +101,19 @@ admin_header($all ? 'المقالات' : 'مقالاتي', 'posts', '<a class="b
   <tbody>
   <?php foreach ($posts as $p): ?>
     <tr>
-      <td class="cell-title"><a href="<?= e(admin_url('post-edit', ['id' => $p['id']])) ?>"><?= e($p['title']) ?></a><?php if ($p['is_featured']): ?> <span class="badge badge-featured">رئيسي</span><?php endif; ?></td>
+      <td class="cell-title"><a href="<?= e(admin_url('post-edit', ['id' => $p['id']])) ?>"><?= e($p['title']) ?></a><?php if ($p['is_featured']): ?> <span class="badge badge-featured">مثبّت في الرئيسية</span><?php endif; ?></td>
       <td><?= $p['cat_name'] ? '<span class="cat-tag" style="--c:' . e($p['cat_color']) . '">' . e($p['cat_name']) . '</span>' : '<span class="muted">—</span>' ?></td>
       <?php if ($all): ?><td class="nowrap"><?= e($p['author_name'] ?? '—') ?></td><?php endif; ?>
       <td><?= status_badge($p) ?></td>
       <td class="nowrap muted"><?= e($p['published_at'] ? ar_date($p['published_at']) : time_ago($p['updated_at'])) ?></td>
       <td class="num"><?= ar_num((int) $p['views']) ?></td>
       <td class="row-actions">
+        <?php if ($all && $p['status'] === 'pending'): ?>
+        <form method="post" class="quick-review"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="back" value="<?= e($status) ?>">
+          <button class="btn btn-sm btn-success" name="action" value="approve" title="موافقة ونشر"><?= icon('check') ?> موافقة</button>
+          <button class="btn btn-sm btn-danger-soft" name="action" value="reject" title="رفض وإعادة للكاتب" data-confirm-btn="رفض المقال وإعادته لكاتبه كمسودة؟">رفض</button>
+        </form>
+        <?php endif; ?>
         <a href="<?= e(post_url($p)) ?>" target="_blank" title="عرض"><?= icon('eye') ?></a>
         <a href="<?= e(admin_url('post-edit', ['id' => $p['id']])) ?>" title="تحرير"><?= icon('pen') ?></a>
         <?php if ($canDelete($p)): ?>

@@ -1,14 +1,18 @@
 <?php
-/** استمارة العضوية (معالج من 3 خطوات) */
+/** استمارة الانتماء والتجديد (معالج من 3 خطوات) */
 require_once APP_ROOT . '/app/lib/card.php';
 require_once APP_ROOT . '/app/lib/mailer.php';
+require_once APP_ROOT . '/app/lib/members.php';
 
-$open = setting('membership_open', '1') === '1';
+$open = opt('membership_open') === '1';
 $steps = membership_steps();
 $old = [];
 $errors = [];
 
-if (is_post() && $open) {
+if (is_post() && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    // تجاوز الطلب الحد المسموح على الخادم (post_max_size) فأفرغ PHP البيانات
+    $errors['_form'] = 'مجموع حجم الملفات المرفوعة أكبر من المسموح على الخادم. ارفع صوراً أصغر حجماً ثم أعد المحاولة.';
+} elseif (is_post() && $open) {
     csrf_verify();
     [$data, $errors] = validate_membership($_POST);
     $old = $data;
@@ -17,51 +21,51 @@ if (is_post() && $open) {
         $errors['_form'] = 'تعذّر إرسال الطلب.';
     } elseif (throttle_too_many('join', 5, 60)) {
         $errors['_form'] = 'أرسلت عدة طلبات خلال وقت قصير. حاول مرة أخرى بعد ساعة.';
-    }
-
-    $phone = (string) ($data['phone'] ?? '');
-    $email = (string) ($data['email'] ?? '');
-    if (!$errors && ($phone !== '' || $email !== '')) {
-        $dup = q_row("SELECT membership_no, status FROM members WHERE status <> 'rejected' AND ((phone <> '' AND phone = ?) OR (email <> '' AND email = ?)) LIMIT 1", [$phone, $email]);
-        if ($dup) {
-            $errors['_form'] = 'يوجد طلب عضوية مسجّل بنفس رقم الهاتف أو البريد الإلكتروني (' . $dup['membership_no'] . '). إذا كنت تحتاج تعديله تواصل معنا.';
-        }
-    }
-
-    $photoName = '';
-    if (!$errors) {
-        try {
-            $photoName = save_uploaded_image($_FILES['photo'] ?? [], STORAGE . '/photos', 1000);
-        } catch (RuntimeException $e) {
-            $errors['photo'] = $e->getMessage();
-        }
-    } elseif (empty($_FILES['photo']['name'])) {
-        $errors['photo'] ??= 'يرجى اختيار صورة شخصية.';
     } else {
-        $errors['photo'] ??= 'أعد اختيار الصورة بعد تصحيح الأخطاء.';
+        // نحفظ كل ملف صحيح فوراً حتى لا يعيد المتقدم رفعه إذا وُجد خطأ في حقل آخر
+        foreach (membership_data_fields() as $f) {
+            if (!in_array($f['type'], ['photo', 'file'], true) || !field_visible($f, $data)) {
+                continue;
+            }
+            $name = $f['name'];
+            $up = $_FILES[$name] ?? null;
+            $stash = join_stash();
+            if ($up && ($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                try {
+                    $saved = $f['type'] === 'photo' ? save_uploaded_image($up, STORAGE . '/photos', 1000) : save_member_document($up);
+                    join_stash_put($name, $f['type'], $saved, (string) $up['name']);
+                } catch (RuntimeException $e) {
+                    $errors[$name] = $e->getMessage();
+                }
+            } elseif (empty($stash[$name]) && !empty($f['required'])) {
+                $errors[$name] = $f['type'] === 'photo' ? 'يرجى اختيار صورة شخصية.' : 'يرجى رفع «' . $f['label'] . '».';
+            }
+        }
+    }
+
+    $phone = (string) ($data[MEMBER_PHONE_FIELD] ?? '');
+    if (!$errors && $phone !== '') {
+        $dup = q_row("SELECT membership_no FROM members WHERE status = 'pending' AND phone = ? LIMIT 1", [$phone]);
+        if ($dup) {
+            $errors['_form'] = 'يوجد طلب قيد المراجعة مسجّل بنفس رقم الهاتف (رقم ' . $dup['membership_no'] . '). إذا كنت تحتاج تعديله تواصل مع إدارة المؤسسة.';
+        }
     }
 
     if (!$errors) {
+        $stash = join_stash();
+        foreach (membership_file_fields() as $f) {
+            $data[$f['name']] = field_visible($f, $data) ? ($stash[$f['name']]['file'] ?? '') : '';
+        }
+        $photoName = $stash[MEMBER_PHOTO_FIELD]['file'] ?? '';
         $token = random_token(20);
         $issued = date('Y-m-d');
         $expires = date('Y-m-d', strtotime('+' . membership_validity_months() . ' months'));
-        $pdo = db();
-        $pdo->beginTransaction();
-        try {
-            q('INSERT INTO members (token, full_name, phone, email, photo, data, ip, issued_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-                $token, $data['full_name'], $phone, $email, $photoName,
-                json_encode($data, JSON_UNESCAPED_UNICODE), client_ip(), $issued, $expires,
-            ]);
-            $id = (int) $pdo->lastInsertId();
-            $prefix = preg_replace('/[^A-Za-z0-9]/', '', (string) setting('membership_prefix', 'MD')) ?: 'MD';
-            $no = sprintf('%s-%s-%04d', strtoupper($prefix), date('Y'), $id);
-            q('UPDATE members SET membership_no = ? WHERE id = ?', [$no, $id]);
-            $pdo->commit();
-        } catch (Throwable $e) {
-            $pdo->rollBack();
-            @unlink(STORAGE . '/photos/' . $photoName);
-            throw $e;
-        }
+        $id = insert_member_with_number([
+            'token' => $token, 'full_name' => $data[MEMBER_NAME_FIELD], 'phone' => $phone, 'photo' => $photoName,
+            'data' => json_encode($data, JSON_UNESCAPED_UNICODE), 'ip' => client_ip(),
+            'issued_at' => $issued, 'expires_at' => $expires, 'source' => 'form', 'status' => 'pending', 'role_title' => '',
+        ]);
+        join_stash_clear(false);
         throttle_hit('join');
 
         $member = q_row('SELECT * FROM members WHERE id = ?', [$id]);
@@ -75,10 +79,14 @@ if (is_post() && $open) {
         } catch (Throwable $e) {
             error_log('member card/notify: ' . $e->getMessage());
         }
+        if (random_int(1, 10) === 1) {
+            cleanup_orphan_uploads();
+        }
         redirect(url('join/done/' . $token));
     }
 }
 
+$stash = join_stash();
 // الخطوة التي فيها أول خطأ
 $errorStep = 0;
 foreach ($steps as $i => $s) {
@@ -90,15 +98,15 @@ foreach ($steps as $i => $s) {
     }
 }
 
-site_header(['title' => 'طلب العضوية', 'active' => 'join', 'canonical' => url('join'),
-    'description' => 'املأ استمارة العضوية في ' . site_name() . ' واحصل على بطاقة عضوية رقمية فوراً.']);
+site_header(['title' => 'استمارة الانتماء والتجديد', 'active' => 'join', 'canonical' => url('join'),
+    'description' => 'استمارة الانتماء والتجديد للحصول على عضوية وهوية ' . site_name() . '.']);
 ?>
 
-<section class="join-hero">
+<section class="page-hero page-hero-join">
   <div class="wrap">
-    <span class="eyebrow">العضوية</span>
-    <h1>انضم إلى <?= e(site_name()) ?></h1>
-    <p>ثلاث خطوات قصيرة، وبعدها تصدر بطاقة عضويتك الرقمية باسمك وصورتك مباشرة.</p>
+    <nav class="crumbs" aria-label="مسار التنقل"><a href="<?= e(url()) ?>">الرئيسية</a><span>/</span><span>استمارة الانتماء والتجديد</span></nav>
+    <h1>استمارة الانتماء والتجديد</h1>
+    <p>للحصول على عضوية وهوية المؤسسة أو تجديدها. املأ الاستمارة وارفع المستمسكات الرسمية، وستراجع إدارة المؤسسة طلبك.</p>
   </div>
 </section>
 
@@ -106,9 +114,9 @@ site_header(['title' => 'طلب العضوية', 'active' => 'join', 'canonical'
 <?php if (!$open): ?>
   <div class="empty-block">
     <?= icon('card', 'icon-xl') ?>
-    <h2>باب العضوية مغلق حالياً</h2>
-    <p>نستقبل طلبات العضوية في فترات محددة، تابعنا ليصلك موعد فتح الباب.</p>
-    <a class="btn btn-ghost" href="<?= e(url()) ?>">العودة للرئيسية</a>
+    <h2>استقبال الطلبات متوقف حالياً</h2>
+    <p>للاستفسار عن موعد استقبال طلبات الانتماء والتجديد تواصل مع إدارة المؤسسة.</p>
+    <a class="btn btn-primary" href="<?= e(url('contact')) ?>">اتصل بنا</a>
   </div>
 <?php else: ?>
   <form class="join-form" method="post" enctype="multipart/form-data" novalidate data-wizard data-start="<?= $errorStep ?>">
@@ -121,15 +129,15 @@ site_header(['title' => 'طلب العضوية', 'active' => 'join', 'canonical'
       <?php endforeach; ?>
     </ol>
 
-    <?php if (!empty($errors['_form'])): ?><div class="alert alert-error"><?= e($errors['_form']) ?></div>
-    <?php elseif ($errors): ?><div class="alert alert-error">يرجى تصحيح الحقول المؤشرة بالأحمر.</div><?php endif; ?>
+    <?php if (!empty($errors['_form'])): ?><div class="alert alert-error" role="alert"><?= e($errors['_form']) ?></div>
+    <?php elseif ($errors): ?><div class="alert alert-error" role="alert">يرجى تصحيح الحقول المؤشرة بالأحمر.<?= $stash ? ' الملفات التي رفعتها محفوظة ولا داعي لرفعها مجدداً.' : '' ?></div><?php endif; ?>
 
     <?php foreach ($steps as $i => $s): ?>
     <fieldset class="step" data-step="<?= $i ?>">
       <legend><span class="legend-num"><?= $i + 1 ?>/<?= count($steps) ?></span> <?= e($s['title']) ?></legend>
       <p class="step-hint"><?= e($s['hint']) ?></p>
       <div class="field-grid">
-        <?php foreach ($s['fields'] as $f): echo render_field($f, $old, $errors); endforeach; ?>
+        <?php foreach ($s['fields'] as $f): echo render_field($f, $old, $errors, $stash); endforeach; ?>
       </div>
     </fieldset>
     <?php endforeach; ?>
@@ -137,34 +145,24 @@ site_header(['title' => 'طلب العضوية', 'active' => 'join', 'canonical'
     <div class="wizard-actions">
       <button type="button" class="btn btn-ghost" data-prev><?= icon('arrow-r', 'icon-sm') ?> السابق</button>
       <button type="button" class="btn btn-primary" data-next>التالي <?= icon('arrow', 'icon-sm') ?></button>
-      <button type="submit" class="btn btn-accent" data-submit><?= icon('card') ?> إرسال وإصدار البطاقة</button>
+      <button type="submit" class="btn btn-accent" data-submit><?= icon('check') ?> إرسال الطلب</button>
     </div>
-    <p class="form-note">الحقول المؤشرة بـ <span class="req">*</span> مطلوبة. بياناتك لا تُعرض علناً وتُستخدم لأغراض العضوية فقط.</p>
+    <p class="form-note">الحقول المؤشرة بـ <span class="req">*</span> مطلوبة. بياناتك ومستمسكاتك لا تُعرض علناً وتُستخدم لأغراض العضوية فقط.</p>
   </form>
 
   <aside class="join-aside">
-    <div class="live-card" aria-label="معاينة البطاقة">
-      <div class="lc-band">
-        <div class="lc-photo" data-live-photo><?= icon('user') ?></div>
-        <small>رقم العضوية</small>
-        <b>يصدر بعد الإرسال</b>
-      </div>
-      <div class="lc-main">
-        <div class="lc-brand"><img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="28" height="28"><span><?= e(site_name()) ?></span></div>
-        <small>الاسم</small>
-        <b class="lc-name" data-live="full_name" data-empty="اسمك هنا">اسمك هنا</b>
-        <div class="lc-row">
-          <div><small>نوع العضوية</small><b data-live="membership_type" data-empty="—">—</b></div>
-          <div><small>الاختصاص</small><b data-live="specialization" data-empty="—">—</b></div>
-        </div>
-      </div>
+    <div class="aside-box">
+      <h2><?= icon('list') ?> قبل أن تبدأ</h2>
+      <p>جهّز صوراً واضحة للمستمسكات التالية:</p>
+      <ul class="doc-list">
+        <?php foreach (required_documents() as $d): ?><li><?= icon('check') ?> <?= e($d) ?></li><?php endforeach; ?>
+      </ul>
+      <p class="aside-note"><b>للتجديد:</b> رقم العضوية وتاريخها، وصورة الهوية السابقة إن وجدت.</p>
     </div>
-    <p class="live-note">معاينة تقريبية تتحدّث وأنت تكتب.</p>
-    <ul class="perks">
-      <li><?= icon('check') ?> بطاقة رقمية بصيغة صورة تنزّلها فوراً</li>
-      <li><?= icon('check') ?> رقم عضوية خاص بك ورمز للتحقق</li>
-      <li><?= icon('check') ?> مراجعة الطلب من إدارة المنصة</li>
-    </ul>
+    <div class="aside-box aside-links">
+      <a href="<?= e(url('conditions')) ?>"><?= icon('shield') ?> <span><b>شروط الانتماء</b><small>اطّلع على الشروط قبل التقديم</small></span></a>
+      <a href="<?= e(url('privileges')) ?>"><?= icon('star') ?> <span><b>امتيازات العضوية</b><small>الحقوق التي يتمتع بها الأعضاء</small></span></a>
+    </div>
   </aside>
 <?php endif; ?>
 </div>
