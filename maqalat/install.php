@@ -25,6 +25,23 @@ foreach (['storage', 'storage/photos', 'storage/cards', 'storage/docs', 'storage
     $checks[] = ["مجلد {$dir} قابل للكتابة", is_dir($path) && is_writable($path), ''];
 }
 $dbError = '';
+// إذا كانت قاعدة البيانات غير موجودة (كما في XAMPP أول مرة) نحاول إنشاءها تلقائياً.
+// على الاستضافات التي تمنع ذلك يبقى الخطأ ويُطلب إنشاؤها من لوحة الاستضافة.
+if (!$locked) {
+    try {
+        db();
+    } catch (PDOException $e) {
+        if ((int) ($e->errorInfo[1] ?? 0) === 1049 || str_contains($e->getMessage(), '1049')) {
+            try {
+                $c = config('db');
+                $root = new PDO(sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $c['host'], (int) ($c['port'] ?? 3306)), $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+                $root->exec('CREATE DATABASE IF NOT EXISTS `' . str_replace('`', '``', $c['name']) . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+            } catch (Throwable) {
+                // لا صلاحية لإنشاء قواعد البيانات
+            }
+        }
+    }
+}
 try {
     db()->query('SELECT 1');
     $checks[] = ['الاتصال بقاعدة البيانات', true, config('db.name')];

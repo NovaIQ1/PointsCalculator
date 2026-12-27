@@ -111,7 +111,7 @@
 
 ## التثبيت
 1. ارفع محتويات المجلد `maqalat` إلى الاستضافة (`public_html` أو أي مجلد فرعي).
-2. أنشئ قاعدة بيانات فارغة بترميز `utf8mb4`.
+2. أنشئ قاعدة بيانات فارغة بترميز `utf8mb4`. إذا لم تكن موجودة يحاول التثبيت إنشاءها بنفسه، وهذا ينجح على XAMPP وأغلب الخوادم المحلية.
 3. افتح `config.php` واكتب بيانات قاعدة البيانات (`name`, `user`, `pass`).
 4. اجعل هذه المجلدات قابلة للكتابة (755 أو 775): `storage/` بكل ما فيه، و`uploads/`.
 5. افتح `https://موقعك/install.php` واكتب بيانات حساب المدير العام.
@@ -162,11 +162,24 @@ client_max_body_size 64m;
 ```
 ثم اجعل `'pretty_urls' => true` في `config.php`.
 
-## التشغيل محلياً للتجربة
+## التشغيل على الكمبيوتر (Windows مع XAMPP)
+1. نزّل XAMPP من `apachefriends.org` وثبّته في `C:\xampp`.
+2. انسخ المجلد `maqalat` إلى `C:\xampp\htdocs\maqalat`.
+3. افتح **XAMPP Control Panel** واضغط **Start** بجانب **Apache** و**MySQL**.
+4. افتح `http://localhost/maqalat/install.php` واكتب بيانات المدير العام.
+   - `config.php` جاهز لـ XAMPP كما هو: المستخدم `root` بدون كلمة مرور.
+   - قاعدة البيانات `maqalat` تُنشأ تلقائياً.
+5. **إذا ظهرت علامة حمراء بجانب GD أو Zip في صفحة التثبيت:**
+   1. من XAMPP اضغط **Config** بجانب Apache ← **PHP (php.ini)**.
+   2. احذف `;` من بداية السطرين `extension=gd` و`extension=zip`.
+   3. احفظ الملف، ثم أعد تشغيل Apache (Stop ثم Start).
+6. **إذا لم يشتغل Apache:** المنفذ 80 مشغول ببرنامج آخر (مثل Skype أو IIS). أغلق ذلك البرنامج، أو غيّر منفذ Apache من Config ← `httpd.conf`.
+
+## التشغيل بخادم PHP المدمج (للمطوّرين)
 ```bash
 php -S 127.0.0.1:8000 index.php
 ```
-ثم افتح `http://127.0.0.1:8000/install.php`.
+ثم افتح `http://127.0.0.1:8000/install.php`. يحتاج خادم MySQL أو MariaDB شغّالاً.
 
 ## الحماية
 - كلمات المرور مشفّرة بـ bcrypt، وكل النماذج محمية بـ CSRF.
