@@ -16,8 +16,8 @@ return [
     ],
 
     // رابط الموقع الكامل بدون / في النهاية، مثل https://example.com
-    // اتركه null ليُكتشف تلقائياً.
-    'base_url' => null,
+    // اتركه null ليُكتشف تلقائياً (متغير البيئة APP_BASE_URL يُستعمل إن وُجد، كما في Codespaces).
+    'base_url' => getenv('APP_BASE_URL') ?: null,
 
     // الروابط المختصرة (/article/عنوان-المقال) تحتاج mod_rewrite (موجود في أغلب الاستضافات).
     // 'auto' = اكتشاف تلقائي، true = تشغيل دائماً، false = روابط عادية (index.php?r=...)

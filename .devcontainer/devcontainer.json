@@ -1,0 +1,10 @@
+{
+  "name": "موقع المؤسسة (PHP + MariaDB)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "الموقع", "onAutoForward": "openBrowser" }
+  }
+}
